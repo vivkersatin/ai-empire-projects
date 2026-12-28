@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>世界時鐘</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#050b1d;color:#e2f3ff;font-family:"Microsoft JhengHei",system-ui,sans-serif;min-height:100vh;padding:24px 16px}
+body::before{content:"";position:fixed;inset:0;background:radial-gradient(circle at 20% 10%,rgba(34,211,238,.12),transparent 40%),radial-gradient(circle at 80% 90%,rgba(34,211,238,.08),transparent 40%);pointer-events:none}
+header{max-width:960px;margin:0 auto 24px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:1.6rem;letter-spacing:.15em;color:#22d3ee;text-shadow:0 0 18px rgba(34,211,238,.6)}
+h1 small{display:block;font-size:.7rem;color:#7dd3fc;letter-spacing:.3em;margin-top:4px}
+button{background:transparent;border:1px solid #22d3ee;color:#22d3ee;padding:8px 18px;border-radius:999px;font-size:.95rem;cursor:pointer;transition:.25s;font-family:inherit}
+button:hover{background:rgba(34,211,238,.15);box-shadow:0 0 14px rgba(34,211,238,.5)}
+.grid{max-width:960px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px}
+.card{background:linear-gradient(160deg,rgba(34,211,238,.08),rgba(5,11,29,.6));border:1px solid rgba(34,211,238,.35);border-radius:14px;padding:20px 14px;text-align:center;box-shadow:0 0 22px rgba(34,211,238,.08) inset;transition:.3s}
+.card:hover{transform:translateY(-4px);box-shadow:0 0 24px rgba(34,211,238,.25)}
+.card.local{border-color:#22d3ee;box-shadow:0 0 20px rgba(34,211,238,.3)}
+.city{font-size:1.05rem;color:#7dd3fc;letter-spacing:.2em}
+.code{font-size:.65rem;color:#4a6b8a;letter-spacing:.3em;margin-top:2px}
+.time{font-size:1.75rem;font-variant-numeric:tabular-nums;color:#fff;margin:12px 0 6px;text-shadow:0 0 12px rgba(34,211,238,.5)}
+.date{font-size:.8rem;color:#9fb8d4}
+.diff{display:inline-block;margin-top:10px;font-size:.72rem;padding:3px 12px;border-radius:999px;border:1px solid rgba(34,211,238,.5);color:#22d3ee;background:rgba(34,211,238,.08)}
+.diff.same{color:#86efac;border-color:rgba(134,239,172,.5);background:rgba(134,239,172,.08)}
+footer{max-width:960px;margin:28px auto 0;text-align:center;font-size:.72rem;color:#4a6b8a;letter-spacing:.1em}
+@media(max-width:480px){.grid{grid-template-columns:1fr 1fr}.time{font-size:1.35rem}h1{font-size:1.2rem}}
+</style>
+</head>
+<body>
+<header>
+<h1>世界時鐘<small>WORLD CLOCK</small></h1>
+<button id="fmtBtn" type="button">切換 24 小時制</button>
+</header>
+<main class="grid" id="grid"></main>
+<footer>每秒自動更新 ‧ 時差以台北時間為基準</footer>
+<script>
+const cities=[
+ {n:"台北",c:"TPE",tz:"Asia/Taipei",local:true},
+ {n:"東京",c:"TYO",tz:"Asia/Tokyo"},
+ {n:"倫敦",c:"LON",tz:"Europe/London"},
+ {n:"紐約",c:"NYC",tz:"America/New_York"},
+ {n:"雪梨",c:"SYD",tz:"Australia/Sydney"}
+];
+let h24=true;
+const grid=document.getElementById("grid");
+const fmtBtn=document.getElementById("fmtBtn");
+
+function offMin(tz,d){
+ const parts=new Intl.DateTimeFormat("en-US",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(d);
+ const o={};parts.forEach(p=>o[p.type]=p.value);
+ const t=Date.UTC(+o.year,+o.month-1,+o.day,+o.hour%24,+o.minute);
+ return Math.round((t-d.getTime())/60000);
+}
+function diffLabel(a,b){
+ let m=a-b;if(m===0)return"與台北同時";
+ const s=m<0?"-":"+";m=Math.abs(m);
+ const h=Math.floor(m/60),r=m%60;
+ let txt="台北 ";
+ if(h)txt+=s+h+" 小時";
+ if(r)txt+=(h?" ":"")+s+r+" 分鐘";
+ return txt;
+}
+function render(){
+ const now=new Date();
+ const tp=offMin("Asia/Taipei",now);
+ grid.innerHTML=cities.map(c=>{
+  const t=new Intl.DateTimeFormat("zh-TW",{timeZone:c.tz,hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:!h24}).format(now);
+  const d=new Intl.DateTimeFormat("zh-TW",{timeZone:c.tz,year:"numeric",month:"long",day:"numeric",weekday:"long"}).format(now);
+  const df=c.local?"基準地":diffLabel(offMin(c.tz,now),tp);
+  return '<div class="card'+(c.local?" local":"")+'"><div class="city">'+c.n+'</div><div class="code">'+c.c+'</div><div class="time">'+t+'</div><div class="date">'+d+'</div><span class="diff'+(c.local?" same":"")+'">'+df+'</span></div>';
+ }).join("");
+ fmtBtn.textContent=h24?"切換 12 小時制":"切換 24 小時制";
+}
+fmtBtn.addEventListener("click",()=>{h24=!h24;render();});
+render();
+setInterval(render,1000);
+</script>
+</body>
+</html>

@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BMI 計算機</title>
+<style>
+  :root {
+    --bg: #050b1d;
+    --card: #0b1530;
+    --card-border: #1b2c59;
+    --accent: #22d3ee;
+    --accent-dim: rgba(34, 211, 238, 0.15);
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --under: #38bdf8;
+    --normal: #22c55e;
+    --over: #facc15;
+    --obese1: #fb923c;
+    --obese2: #ef4444;
+    --danger: #f87171;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    background: radial-gradient(circle at 50% 0%, #0d1d47 0%, var(--bg) 60%);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .container {
+    width: 100%;
+    max-width: 520px;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 18px;
+    padding: 28px 24px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 25px rgba(34, 211, 238, 0.08);
+  }
+  header {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+  header h1 {
+    font-size: 1.7rem;
+    letter-spacing: 2px;
+    color: var(--accent);
+    text-shadow: 0 0 12px rgba(34, 211, 238, 0.35);
+    margin-bottom: 6px;
+  }
+  header p {
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .inputs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 10px;
+  }
+  @media (max-width: 440px) {
+    .inputs { grid-template-columns: 1fr; }
+  }
+  .field label {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .input-wrap input {
+    width: 100%;
+    padding: 12px 44px 12px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--card-border);
+    background: #060e24;
+    color: var(--text);
+    font-size: 1.05rem;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .input-wrap input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-dim);
+  }
+  .unit {
+    position: absolute;
+    right: 12px;
+    font-size: 0.85rem;
+    color: var(--accent);
+    pointer-events: none;
+  }
+  .error {
+    min-height: 20px;
+    font-size: 0.82rem;
+    color: var(--danger);
+    margin-bottom: 14px;
+    text-align: center;
+  }
+  .result-box {
+    background: #060e24;
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 20px 18px;
+    text-align: center;
+    margin-bottom: 18px;
+  }
+  .bmi-label {
+    font-size: 0.82rem;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+  .bmi-value {
+    font-size: 3rem;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1.15;
+    margin: 4px 0 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .badge {
+    display: inline-block;
+    padding: 4px 14px;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    background: var(--accent-dim);
+    color: var(--accent);
+  }
+  .scale-section {
+    margin: 22px 0 18px;
+  }
+  .scale-track {
+    position: relative;
+    height: 14px;
+    border-radius: 999px;
+    background: linear-gradient(
+      90deg,
+      var(--under) 0%,
+      var(--under) 20%,
+      var(--normal) 20%,
+      var(--normal) 46%,
+      var(--over) 46%,
+      var(--over) 60%,
+      var(--obese1) 60%,
+      var(--obese1) 76%,
+      var(--obese2) 76%,
+      var(--obese2) 100%
+    );
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+  }
+  .pointer {
+    position: absolute;
+    top: -6px;
+    left: 0%;
+    width: 6px;
+    height: 26px;
+    background: #fff;
+    border-radius: 3px;
+    transform: translateX(-50%);
+    box-shadow: 0 0 10px #fff, 0 0 4px rgba(0,0,0,0.8);
+    transition: left 0.25s ease, opacity 0.2s;
+    opacity: 0;
+  }
+  .scale-ticks {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    color: var(--muted);
+    margin-top: 8px;
+    padding: 0 2px;
+  }
+  .info-card {
+    background: rgba(34, 211, 238, 0.06);
+    border: 1px solid rgba(34, 211, 238, 0.25);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    color: var(--text);
+    text-align: center;
+    margin-bottom: 16px;
+  }
+  .info-card strong {
+    color: var(--accent);
+  }
+  .legend {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  @media (min-width: 440px) {
+    .legend { grid-template-columns: repeat(3, 1fr); }
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .btn-reset {
+    display: block;
+    width: 100%;
+    margin-top: 18px;
+    padding: 10px;
+    border-radius: 10px;
+    border: 1px solid var(--card-border);
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s, background 0.2s;
+  }
+  .btn-reset:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-dim);
+  }
+</style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>BMI 計算機</h1>
+      <p>依台灣衛生福利部成人標準即時評估</p>
+    </header>
+
+    <section class="inputs">
+      <div class="field">
+        <label for="height">身高</label>
+        <div class="input-wrap">
+          <input id="height" type="number" inputmode="decimal" min="50" max="250" step="0.1" placeholder="例如 170">
+          <span class="unit">cm</span>
+        </div>
+      </div>
+      <div class="field">
+        <label for="weight">體重</label>
+        <div class="input-wrap">
+          <input id="weight" type="number" inputmode="decimal" min="10" max="300" step="0.1" placeholder="例如 65">
+          <span class="unit">kg</span>
+        </div>
+      </div>
+    </section>
+
+    <div id="error" class="error" role="alert"></div>
+
+    <section class="result-box">
+      <div class="bmi-label">您的 BMI 指數</div>
+      <div id="bmiValue" class="bmi-value">--</div>
+      <div id="bmiBadge" class="badge">請輸入身高與體重</div>
+
+      <div class="scale-section">
+        <div class="scale-track">
+          <div id="pointer" class="pointer"></div>
+        </div>
+        <div class="scale-ticks">
+          <span>14</span>
+          <span>18.5</span>
+          <span>24</span>
+          <span>27</span>
+          <span>30</span>
+          <span>35+</span>
+        </div>
+      </div>
+    </section>
+
+    <div id="rangeTip" class="info-card">
+      輸入身高後，將自動顯示您的<strong>健康體重範圍</strong>。
+    </div>
+
+    <div class="legend">
+      <div class="legend-item"><span class="dot" style="background:var(--under)"></span>過輕 &lt; 18.5</div>
+      <div class="legend-item"><span class="dot" style="background:var(--normal)"></span>正常 18.5–23.9</div>
+      <div class="legend-item"><span class="dot" style="background:var(--over)"></span>過重 24–26.9</div>
+      <div class="legend-item"><span class="dot" style="background:var(--obese1)"></span>輕度肥胖 27–29.9</div>
+      <div class="legend-item"><span class="dot" style="background:var(--obese2)"></span>中度肥胖 30–34.9</div>
+      <div class="legend-item"><span class="dot" style="background:#b91c1c"></span>重度肥胖 ≥ 35</div>
+    </div>
+
+    <button id="resetBtn" type="button" class="btn-reset">清除重設</button>
+  </main>
+
+  <script>
+    (function () {
+      const hInput = document.getElementById('height');
+      const wInput = document.getElementById('weight');
+      const errEl = document.getElementById('error');
+      const valEl = document.getElementById('bmiValue');
+      const badgeEl = document.getElementById('bmiBadge');
+      const pointerEl = document.getElementById('pointer');
+      const tipEl = document.getElementById('rangeTip');
+      const resetBtn = document.getElementById('resetBtn');
+
+      function getCategory(bmi) {
+        if (bmi < 18.5) return { label: '體重過輕', color: '#38bdf8', bg: 'rgba(56,189,248,0.16)' };
+        if (bmi < 24) return { label: '健康體位（正常）', color: '#22c55e', bg: 'rgba(34,197,94,0.16)' };
+        if (bmi < 27) return { label: '過重', color: '#facc15', bg: 'rgba(250,204,21,0.16)' };
+        if (bmi < 30) return { label: '肥胖（輕度）', color: '#fb923c', bg: 'rgba(251,146,60,0.16)' };
+        if (bmi < 35) return { label: '肥胖（中度）', color: '#ef4444', bg: 'rgba(239,68,68,0.16)' };
+        return { label: '肥胖（重度）', color: '#f87171', bg: 'rgba(185,28,28,0.28)' };
+      }
+
+      function calcPercent(bmi) {
+        const min = 14, max = 35;
+        const clamped = Math.max(min, Math.min(max, bmi));
+        return ((clamped - min) / (max - min)) * 100;
+      }
+
+      function clearResult(msg) {
+        valEl.textContent = '--';
+        valEl.style.color = '#22d3ee';
+        badgeEl.textContent = msg || '請輸入身高與體重';
+        badgeEl.style.color = '#22d3ee';
+        badgeEl.style.background = 'rgba(34,211,238,0.15)';
+        pointerEl.style.opacity = '0';
+      }
+
+      function update() {
+        const hRaw = hInput.value.trim();
+        const wRaw = wInput.value.trim();
+        errEl.textContent = '';
+
+        const h = parseFloat(hRaw);
+        const w = parseFloat(wRaw);
+        const hValid = hRaw !== '' && !Number.isNaN(h) && h >= 50 && h <= 250;
+        const wValid = wRaw !== '' && !Number.isNaN(w) && w >= 10 && w <= 300;
+
+        if (hRaw !== '' && !hValid) {
+          errEl.textContent = '請輸入合理的身高（50 至 250 cm）';
+          tipEl.innerHTML = '輸入有效身高後，將自動顯示您的<strong>健康體重範圍</strong>。';
+          clearResult('數值超出範圍');
+          return;
+        }
+
+        if (hValid) {
+          const hm = h / 100;
+          const minW = (18.5 * hm * hm).toFixed(1);
+          const maxW = (24 * hm * hm).toFixed(1);
+          tipEl.innerHTML = '身高 <strong>' + h.toFixed(1) + ' cm</strong> 的健康體重範圍：<strong>' + minW + ' – ' + maxW + ' kg</strong>';
+        } else {
+          tipEl.innerHTML = '輸入身高後，將自動顯示您的<strong>健康體重範圍</strong>。';
+        }
+
+        if (wRaw !== '' && !wValid) {
+          errEl.textContent = '請輸入合理的體重（10 至 300 kg）';
+          clearResult('數值超出範圍');
+          return;
+        }
+
+        if (!hValid || !wValid) {
+          clearResult();
+          return;
+        }
+
+        const hm = h / 100;
+        const bmi = w / (hm * hm);
+        const cat = getCategory(bmi);
+
+        valEl.textContent = bmi.toFixed(1);
+        valEl.style.color = cat.color;
+        badgeEl.textContent = cat.label;
+        badgeEl.style.color = cat.color;
+        badgeEl.style.background = cat.bg;
+        pointerEl.style.left = calcPercent(bmi) + '%';
+        pointerEl.style.opacity = '1';
+      }
+
+      hInput.addEventListener('input', update);
+      wInput.addEventListener('input', update);
+      resetBtn.addEventListener('click', function () {
+        hInput.value = '';
+        wInput.value = '';
+        errEl.textContent = '';
+        tipEl.innerHTML = '輸入身高後，將自動顯示您的<strong>健康體重範圍</strong>。';
+        clearResult();
+        hInput.focus();
+      });
+    })();
+  </script>
+</body>
+</html>

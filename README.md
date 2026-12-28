@@ -22,6 +22,14 @@
 | 密碼強度檢測 | NVIDIA |
 | 石頭小騎士：AI 小鎮守衛戰（文字 RPG） | jcode |
 | 免費 API 試玩場 | Antigravity |
+| 色票產生器 | ChatGPT |
+| BMI 計算機 | Gemini |
+| 待辦清單 | Claude |
+| 記憶翻牌 | DeepSeek |
+| 世界時鐘 | NVIDIA Qwen |
+| 每日鼓勵 | Cloudflare（鼓勵語）＋小妹整合 |
+| 猜數字 | Groq（核心邏輯）＋小妹整合 |
+| 摩斯電碼翻譯器 | Antigravity |
 
 ## 架構
 

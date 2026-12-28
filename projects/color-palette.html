@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#050b1d">
+<title>色票產生器</title>
+<style>
+:root{--bg:#050b1d;--panel:#0c1730;--cyan:#22d3ee;--text:#e5f3ff;--muted:#8295b5}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#10264b 0%,var(--bg) 65%);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;display:flex;justify-content:center;padding:48px 20px}
+.app{width:100%;max-width:960px}
+header{text-align:center;margin-bottom:38px}
+.logo{display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;border:1px solid #22d3ee66;border-radius:16px;color:var(--cyan);font-size:25px;background:#22d3ee12;margin-bottom:15px}
+h1{font-size:clamp(26px,5vw,38px);margin:0;letter-spacing:3px}
+h1 span{color:var(--cyan)}
+.subtitle{color:var(--muted);font-size:14px;margin-top:10px}
+.toolbar{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:27px}
+button{border:1px solid #294361;background:#10213c;color:var(--text);padding:12px 21px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;transition:.2s;font-family:inherit;min-height:44px}
+button:hover{border-color:var(--cyan);color:var(--cyan);transform:translateY(-2px)}
+button.primary{background:var(--cyan);color:#041321;border-color:var(--cyan)}
+button.primary:hover{background:#67e8f9;color:#041321}
+.hint{color:var(--muted);font-size:12px;text-align:center;margin-top:15px}
+.palette{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:13px}
+.color-card{background:var(--panel);border:1px solid #203451;border-radius:13px;overflow:hidden;min-width:0;transition:.2s}
+.color-card:hover{border-color:#22d3ee88;transform:translateY(-3px)}
+.swatch{height:220px;position:relative;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.swatch::after{content:"點擊複製";position:absolute;bottom:12px;padding:6px 11px;border-radius:6px;background:#0005;color:white;font-size:11px;opacity:0;transition:.2s}
+.swatch:hover::after{opacity:1}
+.card-info{padding:13px 11px}
+.hex{font-family:ui-monospace,monospace;font-size:14px;font-weight:700;letter-spacing:1px;text-align:center;cursor:pointer}
+.hex:hover{color:var(--cyan)}
+.card-bottom{display:flex;justify-content:center;align-items:center;margin-top:12px}
+.lock{width:100%;padding:8px 5px;font-size:12px;border-radius:7px;background:#14233c;color:var(--muted);min-height:44px}
+.lock.active{border-color:var(--cyan);background:#22d3ee16;color:var(--cyan)}
+.lock-icon{margin-right:5px}
+.status{min-height:24px;text-align:center;margin-top:22px;color:var(--cyan);font-size:13px}
+.footer{border-top:1px solid #1c304c;margin-top:42px;padding-top:20px;text-align:center;color:#617591;font-size:12px}
+@media(max-width:650px){body{padding:30px 14px}.palette{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.color-card:last-child:nth-child(odd){grid-column:1/-1}.swatch{height:150px}.card-info{padding:12px 8px}.toolbar button{flex:1}}
+@media(min-width:651px) and (max-width:850px){.swatch{height:175px}}
+</style>
+</head>
+<body>
+<main class="app">
+<header><div class="logo">◈</div><h1>色票<span>產生器</span></h1><p class="subtitle">探索色彩靈感 · 打造專屬和諧配色</p></header>
+<section class="toolbar"><button class="primary" id="generate">↻ 產生新色票</button><button id="unlock">♧ 解鎖全部</button></section>
+<section class="palette" id="palette" aria-label="五色色票"></section>
+<p class="hint">按下空白鍵或點擊按鈕，即可探索下一組配色</p>
+<div class="status" id="status" role="status" aria-live="polite"></div>
+<footer class="footer">HSL Harmony Engine · COLOR PALETTE GENERATOR</footer>
+</main>
+<script>
+const palette=document.getElementById('palette');const status=document.getElementById('status');
+const colors=Array(5).fill(null);const locks=Array(5).fill(false);
+function random(min,max){return Math.floor(Math.random()*(max-min+1))+min}
+function hslToHex(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12;const a=s*Math.min(l,1-l);const f=n=>Math.round(255*(l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)))));return '#'+[f(0),f(8),f(4)].map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase()}
+function createHarmony(){const base=random(0,359);const scheme=random(0,2);const offsets=scheme===0?[0,30,60,180,210]:scheme===1?[0,25,180,205,330]:[0,45,90,180,270];return offsets.map((offset,i)=>{const hue=(base+offset)%360;const saturation=random(52,76);const lightness=[random(42,53),random(48,62),random(38,50),random(55,67),random(44,58)][i];return hslToHex(hue,saturation,lightness)})}
+function render(){palette.innerHTML='';colors.forEach((color,i)=>{const card=document.createElement('article');card.className='color-card';const swatch=document.createElement('div');swatch.className='swatch';swatch.style.backgroundColor=color;swatch.title='點擊複製 '+color;swatch.setAttribute('role','button');swatch.setAttribute('tabindex','0');swatch.setAttribute('aria-label','複製色碼 '+color);swatch.addEventListener('click',()=>copyColor(color));swatch.addEventListener('keydown',e=>{if(e.key==='Enter')copyColor(color)});const info=document.createElement('div');info.className='card-info';const hex=document.createElement('div');hex.className='hex';hex.textContent=color;hex.title='點擊複製 HEX';hex.addEventListener('click',()=>copyColor(color));const bottom=document.createElement('div');bottom.className='card-bottom';const lock=document.createElement('button');lock.className='lock'+(locks[i]?' active':'');lock.innerHTML=locks[i]?'<span class="lock-icon">🔒</span>已鎖定':'<span class="lock-icon">♧</span>鎖定色彩';lock.setAttribute('aria-pressed',String(locks[i]));lock.addEventListener('click',()=>{locks[i]=!locks[i];render();showStatus(locks[i]?'已鎖定 '+color:'已解除鎖定')});bottom.appendChild(lock);info.appendChild(hex);info.appendChild(bottom);card.appendChild(swatch);card.appendChild(info);palette.appendChild(card)})}
+function generate(){const next=createHarmony();let changed=0;next.forEach((color,i)=>{if(!locks[i]){colors[i]=color;changed++}});render();showStatus(changed===0?'所有色塊皆已鎖定，請先解鎖色塊。':'已更新 '+changed+' 個色塊！')}
+function showStatus(message){status.textContent=message}
+async function copyColor(color){try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(color)}else{const input=document.createElement('textarea');input.value=color;input.style.position='fixed';input.style.opacity='0';document.body.appendChild(input);input.select();const success=document.execCommand('copy');input.remove();if(!success)throw new Error('Copy failed')}showStatus('✓ 已複製色碼 '+color)}catch(e){showStatus('複製失敗，請手動選取 HEX 色碼。')}}
+document.getElementById('generate').addEventListener('click',generate);
+document.getElementById('unlock').addEventListener('click',()=>{locks.fill(false);render();showStatus('已解除全部鎖定！')});
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&!['INPUT','TEXTAREA','BUTTON'].includes(document.activeElement.tagName)){e.preventDefault();generate()}});
+generate();
+</script>
+</body>
+</html>

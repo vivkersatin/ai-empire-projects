@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>每日鼓勵</title>
+<style>*{box-sizing:border-box;margin:0;padding:0}body{min-height:100vh;background:#050b1d;color:#e6f6ff;font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;display:flex;align-items:center;justify-content:center;padding:20px;background-image:radial-gradient(700px 360px at 50% -60px,rgba(34,211,238,.16),transparent)}main{width:100%;max-width:560px;text-align:center;background:#0a1430;border:1px solid rgba(34,211,238,.25);border-radius:18px;padding:40px 28px;box-shadow:0 0 40px rgba(34,211,238,.12)}h1{color:#22d3ee;letter-spacing:.2em;font-size:1.6rem;margin-bottom:28px}#quote{font-size:clamp(1.3rem,5vw,1.9rem);line-height:1.6;min-height:3.2em;display:flex;align-items:center;justify-content:center;transition:opacity .25s}#quote.fade{opacity:0}button{margin-top:28px;background:#22d3ee;color:#050b1d;border:none;border-radius:10px;padding:12px 28px;font-size:1rem;font-weight:700;cursor:pointer;min-height:48px;font-family:inherit}button:hover{filter:brightness(1.12)}p.note{margin-top:20px;color:#8aa0c2;font-size:.85rem}</style></head>
+<body><main><h1>每日鼓勵</h1><div id="quote" aria-live="polite"></div><button id="next" type="button">換一句</button><p class="note">鼓勵語由 Cloudflare Workers AI 產生</p></main>
+<script>
+// 鼓勵語資料：Cloudflare Workers AI（granite-4.0-h-micro）2026-12-28 產出，小妹修正簡體字並整合外殼
+const quotes=["信心勇敢前進，未來屬於你。","勇敢面對挑戰，勝利在所隨。","一天一步，堅持到底，成功必然。","微笑勇敢去迎接，希望在心間。","共勉成長，勇敢向前！","熱愛生活，充滿力量。","信念是力量，無限可能。"];
+const el=document.getElementById('quote');let last=-1;
+function show(){let i;do{i=Math.floor(Math.random()*quotes.length)}while(i===last&&quotes.length>1);last=i;el.classList.add('fade');setTimeout(()=>{el.textContent=quotes[i];el.classList.remove('fade')},250)}
+document.getElementById('next').addEventListener('click',show);
+el.textContent=quotes[Math.floor(Math.random()*quotes.length)];
+</script></body></html>

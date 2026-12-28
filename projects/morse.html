@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>摩斯電碼翻譯器</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;background:#050b1d;background-image:radial-gradient(circle at 15% 15%,rgba(34,211,238,.12),transparent 40%),radial-gradient(circle at 85% 85%,rgba(34,211,238,.08),transparent 45%);color:#e0f2fe;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",sans-serif;display:flex;align-items:center;justify-content:center;padding:16px}
+.card{width:100%;max-width:720px;background:rgba(10,20,46,.88);border:1px solid rgba(34,211,238,.35);border-radius:16px;padding:24px;box-shadow:0 0 36px rgba(34,211,238,.12)}
+header{text-align:center;margin-bottom:20px}
+h1{font-size:1.65rem;color:#22d3ee;letter-spacing:2px;text-shadow:0 0 12px rgba(34,211,238,.45)}
+.sub{font-size:.88rem;color:#94a3b8;margin-top:6px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:640px){.grid{grid-template-columns:1fr}.card{padding:18px}}
+label{display:block;font-size:.85rem;color:#67e8f9;margin-bottom:6px;font-weight:600}
+textarea{width:100%;min-height:160px;background:#030816;color:#e0f2fe;border:1px solid rgba(34,211,238,.3);border-radius:10px;padding:12px;font-size:1rem;line-height:1.5;resize:vertical;outline:none;font-family:"Courier New",monospace}
+textarea:focus{border-color:#22d3ee;box-shadow:0 0 0 2px rgba(34,211,238,.2)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;justify-content:center}
+button{background:rgba(34,211,238,.12);color:#22d3ee;border:1px solid rgba(34,211,238,.45);border-radius:8px;padding:9px 14px;font-size:.9rem;font-weight:600;cursor:pointer;transition:.15s}
+button:hover{background:#22d3ee;color:#050b1d;box-shadow:0 0 12px rgba(34,211,238,.45)}
+button.primary{background:#22d3ee;color:#050b1d}
+button.primary:hover{background:#67e8f9}
+.status{margin-top:12px;text-align:center;font-size:.84rem;color:#67e8f9;min-height:1.2em}
+.tip{margin-top:14px;padding-top:12px;border-top:1px solid rgba(34,211,238,.18);font-size:.8rem;color:#94a3b8;line-height:1.5;text-align:center}
+</style>
+</head>
+<body>
+<main class="card">
+  <header>
+    <h1>摩斯電碼翻譯器</h1>
+    <p class="sub">英文、數字與摩斯電碼雙向即時轉換 · 支援音訊播放</p>
+  </header>
+  <section class="grid">
+    <div>
+      <label for="txt">文字（英文 / 數字）</label>
+      <textarea id="txt" placeholder="請輸入英文或數字，例如：SOS 2026"></textarea>
+    </div>
+    <div>
+      <label for="morse">摩斯電碼（. - /）</label>
+      <textarea id="morse" placeholder="請輸入摩斯電碼，空白分隔字母，/ 分隔單字"></textarea>
+    </div>
+  </section>
+  <div class="bar">
+    <button class="primary" id="playBtn" type="button">播放蜂鳴聲</button>
+    <button id="stopBtn" type="button">停止</button>
+    <button id="copyMorseBtn" type="button">複製摩斯</button>
+    <button id="copyTxtBtn" type="button">複製文字</button>
+    <button id="sampleBtn" type="button">載入範例</button>
+    <button id="clearBtn" type="button">清除</button>
+  </div>
+  <div class="status" id="status"></div>
+  <p class="tip">說明：點「.」為短音，劃「-」為長音，單字間以「/」分隔。支援 A–Z、0–9 及常見標點。</p>
+</main>
+<script>
+const MAP={A:".-",B:"-...",C:"-.-.",D:"-..",E:".",F:"..-.",G:"--.",H:"....",I:"..",J:".---",K:"-.-",L:".-..",M:"--",N:"-.",O:"---",P:".--.",Q:"--.-",R:".-.",S:"...",T:"-",U:"..-",V:"...-",W:".--",X:"-..-",Y:"-.--",Z:"--..","0":"-----","1":".----","2":"..---","3":"...--","4":"....-","5":".....","6":"-....","7":"--...","8":"---..","9":"----.",".":".-.-.-",",":"--..--","?":"..--..","!":"-.-.--","/":"-..-.","(":"-.--.",")":"-.--.-","&":".-...",":":"---...",";":"-.-.-.","=":"-...-","+":".-.-.","-":"-....-","@":".--.-."};
+const REV={};
+for(const k in MAP)REV[MAP[k]]=k;
+const txtEl=document.getElementById("txt");
+const morseEl=document.getElementById("morse");
+const statusEl=document.getElementById("status");
+let lock=false,ctx=null,timer=null,playing=false;
+const msg=s=>statusEl.textContent=s;
+function textToMorse(s){
+  return s.toUpperCase().trim().split(/\s+/).filter(Boolean).map(w=>
+    [...w].map(c=>MAP[c]||"").filter(Boolean).join(" ")
+  ).join(" / ");
+}
+function morseToText(s){
+  return s.trim().replace(/[•·]/g,".").replace(/[−–—]/g,"-").split(/\s*\/\s*|\s{3,}/).filter(Boolean).map(w=>
+    w.trim().split(/\s+/).map(c=>REV[c]||"?").join("")
+  ).join(" ");
+}
+txtEl.addEventListener("input",()=>{
+  if(lock)return;
+  lock=true;
+  morseEl.value=txtEl.value.trim()?textToMorse(txtEl.value):"";
+  lock=false;
+});
+morseEl.addEventListener("input",()=>{
+  if(lock)return;
+  lock=true;
+  txtEl.value=morseEl.value.trim()?morseToText(morseEl.value):"";
+  lock=false;
+});
+async function copy(val,label){
+  if(!val){msg("目前沒有可複製的"+label);return;}
+  try{
+    await navigator.clipboard.writeText(val);
+    msg("已複製"+label);
+  }catch{
+    const a=document.createElement("textarea");
+    a.value=val;document.body.appendChild(a);a.select();
+    document.execCommand("copy");document.body.removeChild(a);
+    msg("已複製"+label);
+  }
+}
+function stopAudio(){
+  playing=false;
+  if(timer){clearTimeout(timer);timer=null;}
+  if(ctx){try{ctx.close();}catch{}ctx=null;}
+}
+function playMorse(){
+  const code=morseEl.value.trim();
+  if(!code){msg("請先輸入內容再播放");return;}
+  stopAudio();
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC){msg("此瀏覽器不支援 WebAudio");return;}
+  ctx=new AC();
+  if(ctx.state==="suspended")ctx.resume();
+  playing=true;
+  const u=0.075,freq=660;
+  let t=ctx.currentTime+0.05;
+  for(const ch of code){
+    if(ch==="."){tone(t,u);t+=u*2;}
+    else if(ch==="-"){tone(t,u*3);t+=u*4;}
+    else if(ch===" "){t+=u*2;}
+    else if(ch==="/"){t+=u*4;}
+  }
+  msg("播放摩斯蜂鳴聲中…");
+  timer=setTimeout(()=>{stopAudio();msg("播放完成");},Math.ceil((t-ctx.currentTime)*1000)+100);
+  function tone(start,dur){
+    const o=ctx.createOscillator(),g=ctx.createGain();
+    o.type="sine";o.frequency.value=freq;
+    g.gain.setValueAtTime(0.0001,start);
+    g.gain.linearRampToValueAtTime(0.25,start+0.008);
+    g.gain.setValueAtTime(0.25,start+dur-0.008);
+    g.gain.linearRampToValueAtTime(0.0001,start+dur);
+    o.connect(g);g.connect(ctx.destination);
+    o.start(start);o.stop(start+dur);
+  }
+}
+document.getElementById("playBtn").onclick=playMorse;
+document.getElementById("stopBtn").onclick=()=>{stopAudio();msg("已停止播放");};
+document.getElementById("copyMorseBtn").onclick=()=>copy(morseEl.value.trim(),"摩斯電碼");
+document.getElementById("copyTxtBtn").onclick=()=>copy(txtEl.value.trim(),"文字內容");
+document.getElementById("sampleBtn").onclick=()=>{
+  txtEl.value="SOS HELLO 2026";
+  morseEl.value=textToMorse(txtEl.value);
+  msg("已載入範例：SOS HELLO 2026");
+};
+document.getElementById("clearBtn").onclick=()=>{
+  stopAudio();txtEl.value="";morseEl.value="";msg("已清除內容");
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>猜數字</title>
+<style>*{box-sizing:border-box;margin:0;padding:0}body{min-height:100vh;background:#050b1d;color:#e6f6ff;font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;display:flex;align-items:center;justify-content:center;padding:20px;background-image:radial-gradient(700px 360px at 50% -60px,rgba(34,211,238,.16),transparent)}main{width:100%;max-width:440px;text-align:center;background:#0a1430;border:1px solid rgba(34,211,238,.25);border-radius:18px;padding:36px 28px;box-shadow:0 0 40px rgba(34,211,238,.12)}h1{color:#22d3ee;letter-spacing:.2em;margin-bottom:10px}p.sub{color:#8aa0c2;margin-bottom:24px}.row{display:flex;gap:10px}input{flex:1;min-width:0;background:#050b1d;color:#e6f6ff;border:1px solid rgba(34,211,238,.35);border-radius:10px;padding:12px;font-size:1.1rem;text-align:center;min-height:48px}button{background:#22d3ee;color:#050b1d;border:none;border-radius:10px;padding:12px 22px;font-size:1rem;font-weight:700;cursor:pointer;min-height:48px;font-family:inherit}button:hover{filter:brightness(1.12)}#msg{min-height:1.8em;margin-top:22px;font-size:1.25rem;color:#22d3ee}#history{margin-top:8px;color:#8aa0c2;font-size:.9rem;word-break:break-all}#reset{margin-top:16px;background:transparent;color:#22d3ee;border:1px solid rgba(34,211,238,.5);display:none}</style></head>
+<body><main><h1>猜數字</h1><p class="sub">我想了一個 1–100 的數字，你猜猜看</p>
+<div class="row"><input id="guess" type="number" min="1" max="100" placeholder="輸入 1-100" aria-label="你的猜測"><button id="submit" type="button">猜</button></div>
+<div id="msg" aria-live="polite"></div><div id="history"></div><button id="reset" type="button">再玩一次</button></main>
+<script>
+// 核心判定邏輯：Groq（gpt-oss-20b）2026-12-28 產出，小妹整合外殼
+let target=Math.floor(Math.random()*100)+1;
+let count=0;
+function check(g){count++;if(g>target)return'太大';if(g<target)return'太小';return`猜中，次數 ${count}`}
+const input=document.getElementById('guess'),msg=document.getElementById('msg'),hist=document.getElementById('history'),resetBtn=document.getElementById('reset');let guesses=[],done=false;
+function submit(){if(done)return;const g=parseInt(input.value,10);if(isNaN(g)||g<1||g>100){msg.textContent='請輸入 1–100 的數字';return}guesses.push(g);const r=check(g);hist.textContent='已猜：'+guesses.join('、');if(g===target){msg.textContent='🎉 '+r+'！';done=true;resetBtn.style.display='inline-block'}else{msg.textContent=g+' '+r+'了，再試試'}input.value='';input.focus()}
+document.getElementById('submit').addEventListener('click',submit);
+input.addEventListener('keydown',e=>{if(e.key==='Enter')submit()});
+resetBtn.addEventListener('click',()=>{target=Math.floor(Math.random()*100)+1;count=0;guesses=[];done=false;msg.textContent='';hist.textContent='';resetBtn.style.display='none';input.focus()});
+</script></body></html>
