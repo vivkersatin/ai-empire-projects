@@ -15,22 +15,28 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Syntax check
-        run: node --check worker.js
+      - run: node --check worker.js
   deploy:
     needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Deploy to Cloudflare Workers
-        uses: cloudflare/wrangler-action@v3
+      - uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: deploy
       - name: 部署後內容驗證
         run: |
           sleep 15
-          curl -sf https://ai-empire-projects.vivkersatin.workers.dev/ | grep -q 'AI 帝國'
+          curl -sf https://ai-empire-projects.vivkersatin.workers.dev/ | grep -q "AI 帝國"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 上線後複查 (Playwright smoke)
+        run: |
+          npm init -y >/dev/null
+          npm i playwright --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          node tests/smoke.mjs
