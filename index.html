@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="AI 帝國專案展示站：Collection of AI-built web projects">
+<title>AI 帝國 · 專案展示站</title>
+<style>
+/* ===== 設計代幣 ===== */
+:root{
+  --bg-0:#050b1d;
+  --bg-1:#0a1530;
+  --bg-card:rgba(16,29,58,.72);
+  --line:rgba(96,165,250,.22);
+  --line-strong:rgba(96,165,250,.55);
+  --cyan:#22d3ee;
+  --blue:#3b82f6;
+  --indigo:#818cf8;
+  --text:#e6eefc;
+  --text-dim:#93a6c8;
+  --text-faint:#5f739c;
+  --radius:16px;
+  --shadow:0 10px 34px rgba(2,8,26,.55);
+  --font:"Noto Sans TC","PingFang TC","Microsoft JhengHei","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"JetBrains Mono","SFMono-Regular",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  font-family:var(--font);
+  color:var(--text);
+  background:
+    radial-gradient(1100px 520px at 80% -10%, rgba(59,130,246,.16), transparent 60%),
+    radial-gradient(900px 480px at 8% 8%, rgba(34,211,238,.10), transparent 55%),
+    linear-gradient(180deg,var(--bg-0) 0%,var(--bg-1) 48%,var(--bg-0) 100%);
+  min-height:100vh;
+  line-height:1.65;
+  overflow-x:hidden;
+}
+/* 網格科技紋理 */
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:
+    linear-gradient(rgba(96,165,250,.05) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(96,165,250,.05) 1px,transparent 1px);
+  background-size:44px 44px;
+  mask-image:radial-gradient(ellipse 90% 70% at 50% 0%,#000 30%,transparent 100%);
+  -webkit-mask-image:radial-gradient(ellipse 90% 70% at 50% 0%,#000 30%,transparent 100%);
+}
+main,header,footer{position:relative;z-index:1}
+a{color:inherit;text-decoration:none}
+::selection{background:rgba(34,211,238,.32)}
+
+/* ===== 版面容器 ===== */
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+
+/* ===== 導覽列 ===== */
+.topbar{
+  position:sticky;top:0;z-index:50;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  background:rgba(5,11,29,.72);
+  border-bottom:1px solid var(--line);
+}
+.topbar .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.06em}
+.brand .logo{
+  width:30px;height:30px;border-radius:8px;flex:none;
+  display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--blue),var(--cyan));
+  color:#04102a;font-size:15px;font-weight:900;
+  box-shadow:0 0 18px rgba(34,211,238,.45);
+}
+.brand small{display:block;font-size:10px;color:var(--text-faint);letter-spacing:.28em;font-family:var(--mono)}
+.nav-links{display:flex;gap:22px;font-size:14px;color:var(--text-dim)}
+.nav-links a{transition:color .2s}
+.nav-links a:hover{color:var(--cyan)}
+@media (max-width:640px){.nav-links{display:none}}
+
+/* ===== Hero ===== */
+.hero{padding:72px 0 40px;text-align:center}
+.hero .eyebrow{
+  display:inline-flex;align-items:center;gap:8px;
+  font-family:var(--mono);font-size:12px;letter-spacing:.22em;color:var(--cyan);
+  border:1px solid var(--line-strong);border-radius:999px;padding:6px 16px;
+  background:rgba(34,211,238,.06);
+}
+.hero .eyebrow .dot{width:7px;height:7px;border-radius:50%;background:var(--cyan);
+  box-shadow:0 0 10px var(--cyan);animation:pulse 1.8s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.hero h1{
+  margin:22px 0 14px;font-size:clamp(30px,5.4vw,54px);font-weight:900;letter-spacing:.04em;
+  background:linear-gradient(100deg,#dbeafe 10%,var(--cyan) 45%,var(--indigo) 90%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 26px rgba(59,130,246,.28));
+}
+.hero p.lead{max-width:640px;margin:0 auto;color:var(--text-dim);font-size:clamp(14px,1.6vw,16.5px)}
+.hero .stats{
+  display:flex;justify-content:center;gap:34px;margin-top:30px;flex-wrap:wrap;
+  font-family:var(--mono);font-size:13px;color:var(--text-faint);
+}
+.hero .stats b{display:block;font-size:22px;color:var(--text);letter-spacing:.04em}
+.hero .stats b span{color:var(--cyan)}
+
+/* ===== 搜尋工具列 ===== */
+.toolbar{margin:26px 0 8px}
+.searchbox{
+  position:relative;max-width:560px;margin:0 auto;
+}
+.searchbox svg{
+  position:absolute;left:18px;top:50%;transform:translateY(-50%);
+  width:18px;height:18px;stroke:var(--text-faint);pointer-events:none;
+}
+#search{
+  width:100%;padding:14px 48px 14px 48px;
+  font-size:15px;font-family:var(--font);color:var(--text);
+  background:var(--bg-card);border:1px solid var(--line);border-radius:999px;
+  outline:none;transition:border-color .2s, box-shadow .2s;
+}
+#search::placeholder{color:var(--text-faint)}
+#search:focus{border-color:var(--line-strong);box-shadow:0 0 0 4px rgba(59,130,246,.14),0 0 24px rgba(34,211,238,.12)}
+#clearBtn{
+  position:absolute;right:10px;top:50%;transform:translateY(-50%);
+  width:30px;height:30px;border:none;border-radius:50%;cursor:pointer;
+  background:rgba(96,165,250,.12);color:var(--text-dim);font-size:15px;line-height:1;
+  display:none;place-items:center;transition:background .2s,color .2s;
+}
+#clearBtn:hover{background:rgba(96,165,250,.25);color:#fff}
+#clearBtn.show{display:grid}
+.result-hint{
+  text-align:center;margin-top:12px;font-family:var(--mono);font-size:12.5px;
+  color:var(--text-faint);min-height:20px;
+}
+.result-hint b{color:var(--cyan);font-weight:600}
+
+/* ===== 卡片牆 ===== */
+.grid{
+  display:grid;gap:22px;
+  grid-template-columns:repeat(auto-fill,minmax(300px,1fr));
+  padding:18px 0 60px;
+}
+.card{
+  position:relative;display:flex;flex-direction:column;
+  background:var(--bg-card);
+  border:1px solid var(--line);border-radius:var(--radius);
+  padding:22px 22px 18px;box-shadow:var(--shadow);
+  transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease;
+  overflow:hidden;
+}
+.card::before{ /* 頂端流光 */
+  content:"";position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--cyan),var(--blue),transparent);
+  opacity:.55;transition:opacity .25s;
+}
+.card:hover{
+  transform:translateY(-6px);
+  border-color:var(--line-strong);
+  box-shadow:0 18px 44px rgba(2,8,26,.7),0 0 30px rgba(34,211,238,.10);
+}
+.card:hover::before{opacity:1}
+.card.hidden{display:none}
+.card .idx{
+  position:absolute;top:14px;right:18px;
+  font-family:var(--mono);font-size:11px;color:var(--text-faint);letter-spacing:.14em;
+}
+.card h3{font-size:19px;font-weight:800;letter-spacing:.02em;margin-bottom:8px}
+.card h3 a{transition:color .2s}
+.card h3 a:hover{color:var(--cyan)}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tag{
+  font-size:11.5px;font-family:var(--mono);letter-spacing:.04em;
+  padding:3px 10px;border-radius:999px;border:1px solid var(--line);
+  color:var(--text-dim);background:rgba(59,130,246,.08);
+}
+.tag.model{color:var(--cyan);border-color:rgba(34,211,238,.35);background:rgba(34,211,238,.08)}
+.diff{display:inline-flex;align-items:center;gap:6px}
+.diff i{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.35}
+.diff i.on{opacity:1}
+.diff.d1{color:#34d399}.diff.d2{color:#fbbf24}.diff.d3{color:#fb7185}
+.diff .lv{font-size:11.5px;font-family:var(--mono);margin-left:2px;letter-spacing:.06em}
+.card p.desc{color:var(--text-dim);font-size:13.8px;flex:1;margin-bottom:16px}
+.card .open{
+  align-self:flex-start;display:inline-flex;align-items:center;gap:7px;
+  font-size:13.5px;font-weight:700;letter-spacing:.05em;
+  color:var(--cyan);padding:8px 16px;border-radius:10px;
+  border:1px solid rgba(34,211,238,.4);background:rgba(34,211,238,.07);
+  transition:background .2s,box-shadow .2s,gap .2s;
+}
+.card .open:hover{background:rgba(34,211,238,.16);box-shadow:0 0 18px rgba(34,211,238,.25);gap:11px}
+.card .open .arrow{transition:transform .2s}
+.card .open:hover .arrow{transform:translateX(2px)}
+
+/* ===== 空結果 ===== */
+#empty{
+  display:none;text-align:center;padding:70px 20px;color:var(--text-dim);
+}
+#empty.show{display:block}
+#empty .icon{font-size:40px;margin-bottom:12px;filter:grayscale(.3)}
+#empty code{font-family:var(--mono);color:var(--cyan);background:rgba(34,211,238,.08);
+  padding:2px 8px;border-radius:6px;border:1px solid rgba(34,211,238,.25)}
+
+/* ===== 頁尾 ===== */
+footer{
+  border-top:1px solid var(--line);
+  padding:28px 0 34px;text-align:center;
+  font-family:var(--mono);font-size:12px;color:var(--text-faint);letter-spacing:.08em;
+}
+footer b{color:var(--text-dim);font-weight:600}
+
+/* ===== 響應式微調 ===== */
+@media (max-width:480px){
+  .hero{padding:52px 0 28px}
+  .grid{gap:16px;grid-template-columns:1fr}
+  .hero .stats{gap:22px}
+}
+</style>
+</head>
+<body>
+
+<!-- ===== 導覽列 ===== -->
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="./">
+      <span class="logo">AI</span>
+      <span>AI 帝國<small>EMPIRE PROJECTS</small></span>
+    </a>
+    <nav class="nav-links">
+      <a href="#projects">專案牆</a>
+      <a href="#about">關於帝國</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ===== Hero ===== -->
+  <section class="hero">
+    <span class="eyebrow"><span class="dot"></span>SYSTEM ONLINE // 專案矩陣運行中</span>
+    <h1>AI 帝國 · 專案展示站</h1>
+    <p class="lead">這裡集結了由各大 AI 模型打造的小型網頁專案。從生產力工具到互動創意應用，每一件作品都是人類與 AI 協作的結晶。</p>
+    <div class="stats">
+      <div><b><span id="statCount">6</span></b>專案總數</div>
+      <div><b>5</b>協作模型</div>
+      <div><b>100%</b>開源精神</div>
+    </div>
+  </section>
+
+  <!-- ===== 搜尋 ===== -->
+  <section class="toolbar" id="projects">
+    <div class="searchbox">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+      </svg>
+      <input id="search" type="search" autocomplete="off"
+             placeholder="搜尋專案、模型或關鍵字，例如：番茄、Claude…">
+      <button id="clearBtn" type="button" aria-label="清除搜尋">✕</button>
+    </div>
+    <p class="result-hint" id="hint">目前顯示全部 <b>6</b> 個專案</p>
+  </section>
+
+  <!-- ===== 專案卡片牆 ===== -->
+  <section class="grid" id="grid">
+
+    <article class="card" data-keywords="tomato pomodoro 番茄鐘 計時 claude 生產力">
+      <span class="idx">PRJ-01</span>
+      <h3><a href="/projects/pomodoro/">番茄鐘</a></h3>
+      <div class="meta">
+        <span class="tag model">Claude</span>
+        <span class="tag diff d1"><i class="on"></i><i></i><i></i><span class="lv">入門</span></span>
+      </div>
+      <p class="desc">25 分鐘專注、5 分鐘休息的經典番茄工作法計時器，附自訂週期與提示音效，幫你守住每一段心流。</p>
+      <a class="open" href="/projects/pomodoro/">開啟專案 <span class="arrow">→</span></a>
+    </article>
+
+    <article class="card" data-keywords="weather 天氣 預報 cloudflare worker 邊緣函數">
+      <span class="idx">PRJ-02</span>
+      <h3><a href="/projects/weather/">天氣小站</a></h3>
+      <div class="meta">
+        <span class="tag model">Cloudflare</span>
+        <span class="tag diff d1"><i class="on"></i><i></i><i></i><span class="lv">入門</span></span>
+      </div>
+      <p class="desc">基於開源天氣 API 的輕量天氣查詢站，部署於 Cloudflare Workers 邊緣網路，輸入城市即刻掌握即時天候。</p>
+      <a class="open" href="/projects/weather/">開啟專案 <span class="arrow">→</span></a>
+    </article>
+
+    <article class="card" data-keywords="exchange currency 匯率 換算 貨幣 gemini">
+      <span class="idx">PRJ-03</span>
+      <h3><a href="/projects/exchange/">匯率換算</a></h3>
+      <div class="meta">
+        <span class="tag model">Gemini</span>
+        <span class="tag diff d2"><i class="on"></i><i class="on"></i><i></i><span class="lv">中等</span></span>
+      </div>
+      <p class="desc">多幣別即時匯率換算器，支持常用貨幣速查與雙向切換，換算邏輯清晰，出海旅行前的錢包小幫手。</p>
+      <a class="open" href="/projects/exchange/">開啟專案 <span class="arrow">→</span></a>
+    </article>
+
+    <article class="card" data-keywords="typing test 打字 測速 wpm cpm deepseek">
+      <span class="idx">PRJ-04</span>
+      <h3><a href="/projects/typing/">打字測速</a></h3>
+      <div class="meta">
+        <span class="tag model">DeepSeek</span>
+        <span class="tag diff d2"><i class="on"></i><i class="on"></i><i></i><span class="lv">中等</span></span>
+      </div>
+      <p class="desc">即時統計每分鐘字數（WPM）與正確率的打字速度測試，內建多組題庫，看看你的指法極限在哪裡。</p>
+      <a class="open" href="/projects/typing/">開啟專案 <span class="arrow">→</span></a>
+    </article>
+
+    <article class="card" data-keywords="pixel art canvas 像素 畫板 繪圖 chatgpt openai">
+      <span class="idx">PRJ-05</span>
+      <h3><a href="/projects/pixel-art/">像素畫板</a></h3>
+      <div class="meta">
+        <span class="tag model">ChatGPT</span>
+        <span class="tag diff d3"><i class="on"></i><i class="on"></i><i class="on"></i><span class="lv">進階</span></span>
+      </div>
+      <p class="desc">復古味十足的像素風繪圖工具，支援調色盤、筆刷粗細與格線縮放，把記憶裡的 8-bit 世界畫回來。</p>
+      <a class="open" href="/projects/pixel-art/">開啟專案 <span class="arrow">→</span></a>
+    </article>
+
+    <article class="card" data-keywords="password strength 密碼 強度 檢測 安全 nvidia">
+      <span class="idx">PRJ-06</span>
+      <h3><a href="/projects/password-checker/">密碼強度檢測</a></h3>
+      <div class="meta">
+        <span class="tag model">NVIDIA</span>
+        <span class="tag diff d2"><i class="on"></i><i class="on"></i><i></i><span class="lv">中等</span></span>
+      </div>
+      <p class="desc">即時分析密碼長度、字元種類與常見弱點模式，給出直觀的強度評級與強化建議，守護你的帳號防線。</p>
+      <a class="open" href="/projects/password-checker/">開啟專案 <span class="arrow">→</span></a>
+    </article>
+
+  </section>
+
+  <!-- ===== 無搜尋結果 ===== -->
+  <div id="empty">
+    <div class="icon">🛰️</div>
+    <p>掃描不到符合的專案。試著改用其他關鍵字，例如 <code>番茄</code>、<code>Claude</code>、<code>打字</code>。</p>
+  </div>
+
+  <!-- ===== 關於 ===== -->
+  <section id="about" style="padding:10px 0 70px">
+    <div class="card" style="cursor:default">
+      <span class="idx">INFO</span>
+      <h3>關於這個帝國</h3>
+      <p class="desc" style="margin-bottom:0">AI 帝國是一個專案展示實驗場：每個小型網頁應用由不同的 AI 模型主導開發，涵蓋工具型、資料型與創意型應用。卡片牆會持續 Expansion，歡迎時常光臨檢閱最新的艦隊。</p>
+    </div>
+  </section>
+
+</main>
+
+<!-- ===== 頁尾 ===== -->
+<footer>
+  <div class="wrap">
+    <b>AI EMPIRE PROJECTS</b> · 由 AI 協作打造 · © 2026 · 繁體中文語系
+  </div>
+</footer>
+
+<script>
+(function(){
+  var input = document.getElementById('search');
+  var clearBtn = document.getElementById('clearBtn');
+  var cards = Array.prototype.slice.call(document.querySelectorAll('#grid .card'));
+  var empty = document.getElementById('empty');
+  var hint = document.getElementById('hint');
+  var statCount = document.getElementById('statCount');
+  var total = cards.length;
+  statCount.textContent = total;
+
+  function normalize(s){
+    return (s || '').toLowerCase().trim();
+  }
+
+  function filter(){
+    var q = normalize(input.value);
+    var shown = 0;
+    cards.forEach(function(card){
+      var haystack = normalize(
+        card.getAttribute('data-keywords') + ' ' +
+        card.textContent
+      );
+      var hit = !q || haystack.indexOf(q) !== -1;
+      card.classList.toggle('hidden', !hit);
+      if (hit) shown++;
+    });
+    empty.classList.toggle('show', shown === 0);
+    clearBtn.classList.toggle('show', input.value.length > 0);
+    hint.innerHTML = q
+      ? '關鍵字「<b>' + escapeHtml(input.value.trim()) + '」</b>比對到 <b>' + shown + '</b> / ' + total + ' 個專案'
+      : '目前顯示全部 <b>' + total + '</b> 個專案';
+  }
+
+  function escapeHtml(s){
+    return s.replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  input.addEventListener('input', filter);
+  clearBtn.addEventListener('click', function(){
+    input.value = '';
+    filter();
+    input.focus();
+  });
+  // Ctrl/Cmd + K 快速聚焦搜尋
+  document.addEventListener('keydown', function(e){
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){
+      e.preventDefault();
+      input.focus();
+      input.select();
+    }
+  });
+})();
+</script>
+
+</body>
+</html>
