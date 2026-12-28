@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>台北天氣小站</title>
+<meta name="description" content="使用 Open-Meteo 開放天氣 API 查詢台北即時天氣與預報,免金鑰。">
+<style>
+  :root {
+    --bg-1: #060d24;
+    --bg-2: #0c1a3f;
+    --bg-3: #12245c;
+    --card: rgba(255, 255, 255, 0.06);
+    --card-border: rgba(120, 160, 255, 0.18);
+    --text-main: #eaf1ff;
+    --text-sub: #9db4e0;
+    --accent: #6ea8ff;
+    --accent-soft: rgba(110, 168, 255, 0.15);
+    --warn: #ffb454;
+    --radius: 18px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    min-height: 100vh;
+    font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Helvetica Neue", Arial, sans-serif;
+    color: var(--text-main);
+    background:
+      radial-gradient(1200px 600px at 80% -10%, rgba(72, 118, 255, 0.25), transparent 60%),
+      radial-gradient(900px 500px at -10% 30%, rgba(46, 84, 190, 0.22), transparent 60%),
+      linear-gradient(160deg, var(--bg-1) 0%, var(--bg-2) 55%, var(--bg-3) 100%);
+    background-attachment: fixed;
+    line-height: 1.6;
+  }
+
+  .wrap {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 32px 20px 48px;
+  }
+
+  /* ===== 頁首 ===== */
+  header.top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 28px;
+  }
+
+  .brand h1 {
+    font-size: clamp(1.4rem, 4vw, 2rem);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand h1 .logo { font-size: 1.1em; }
+
+  .brand p {
+    color: var(--text-sub);
+    font-size: 0.9rem;
+    margin-top: 2px;
+  }
+
+  .refresh-btn {
+    border: 1px solid var(--card-border);
+    background: var(--accent-soft);
+    color: var(--text-main);
+    padding: 10px 18px;
+    border-radius: 999px;
+    font-size: 0.95rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.2s, transform 0.15s;
+    font-family: inherit;
+  }
+
+  .refresh-btn:hover { background: rgba(110, 168, 255, 0.3); }
+  .refresh-btn:active { transform: scale(0.96); }
+  .refresh-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .refresh-btn .spin { display: inline-block; }
+  .refresh-btn.loading .spin { animation: rotate 1s linear infinite; }
+
+  @keyframes rotate { to { transform: rotate(360deg); } }
+
+  /* ===== 卡片通用 ===== */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    padding: 24px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+  }
+
+  .card + .card { margin-top: 20px; }
+
+  .card h2 {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--text-sub);
+    margin-bottom: 16px;
+    letter-spacing: 0.08em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* ===== 狀態列(載入/錯誤) ===== */
+  #status {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text-sub);
+    font-size: 1.05rem;
+  }
+
+  #status.error { color: var(--warn); }
+
+  #status .retry {
+    display: inline-block;
+    margin-top: 14px;
+    padding: 8px 22px;
+    border: 1px solid var(--card-border);
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--text-main);
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.95rem;
+  }
+
+  /* ===== 現在天氣 ===== */
+  .current {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+
+  .current-main {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .current-icon { font-size: clamp(3.4rem, 9vw, 5rem); line-height: 1; }
+
+  .current-temp {
+    font-size: clamp(3rem, 9vw, 4.6rem);
+    font-weight: 700;
+    line-height: 1.1;
+  }
+
+  .current-temp .unit {
+    font-size: 0.4em;
+    font-weight: 400;
+    color: var(--text-sub);
+    vertical-align: super;
+  }
+
+  .current-desc {
+    font-size: 1.15rem;
+    color: var(--text-main);
+  }
+
+  .current-feels {
+    font-size: 0.92rem;
+    color: var(--text-sub);
+    margin-top: 4px;
+  }
+
+  .current-meta {
+    text-align: right;
+    color: var(--text-sub);
+    font-size: 0.9rem;
+  }
+
+  .current-meta .place {
+    color: var(--text-main);
+    font-size: 1.1rem;
+    font-weight: 600;
+  }
+
+  /* ===== 細節網格 ===== */
+  .detail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 14px;
+  }
+
+  .detail-item {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(120, 160, 255, 0.1);
+    border-radius: 14px;
+    padding: 14px 16px;
+    text-align: center;
+  }
+
+  .detail-item .label {
+    font-size: 0.82rem;
+    color: var(--text-sub);
+    margin-bottom: 6px;
+  }
+
+  .detail-item .value {
+    font-size: 1.25rem;
+    font-weight: 600;
+  }
+
+  /* ===== 每日預報 ===== */
+  .daily-list {
+    display: grid;
+    gap: 10px;
+  }
+
+  .daily-row {
+    display: grid;
+    grid-template-columns: 5.5em 2.2em 1fr auto;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(120, 160, 255, 0.1);
+    border-radius: 14px;
+    transition: background 0.2s;
+  }
+
+  .daily-row:hover { background: rgba(255, 255, 255, 0.08); }
+
+  .daily-row .day { font-weight: 600; font-size: 0.95rem; }
+  .daily-row .dow { color: var(--text-sub); font-weight: 400; font-size: 0.85rem; }
+  .daily-row .icon { font-size: 1.5rem; text-align: center; }
+  .daily-row .desc { color: var(--text-sub); font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .daily-row .temps {
+    font-size: 0.95rem;
+    white-space: nowrap;
+  }
+
+  .daily-row .t-max { font-weight: 700; }
+  .daily-row .t-min { color: var(--text-sub); }
+
+  /* ===== 每週 temperatures bar ===== */
+  .bar-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .temp-bar {
+    flex: 1;
+    height: 6px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.1);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .temp-bar .fill {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    border-radius: 3px;
+    background: linear-gradient(90deg, #4f8cff, #7fd4ff);
+  }
+
+  /* ===== 逐時預報 ===== */
+  .hourly-scroll {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(120, 160, 255, 0.35) transparent;
+  }
+
+  .hourly-scroll::-webkit-scrollbar { height: 6px; }
+  .hourly-scroll::-webkit-scrollbar-thumb { background: rgba(120, 160, 255, 0.35); border-radius: 3px; }
+  .hourly-scroll::-webkit-scrollbar-track { background: transparent; }
+
+  .hour-card {
+    flex: 0 0 auto;
+    width: 78px;
+    text-align: center;
+    padding: 14px 8px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(120, 160, 255, 0.1);
+    border-radius: 14px;
+    transition: background 0.2s, transform 0.2s;
+  }
+
+  .hour-card:hover { background: rgba(255, 255, 255, 0.09); transform: translateY(-2px); }
+
+  .hour-card .h-time { font-size: 0.8rem; color: var(--text-sub); }
+  .hour-card .h-icon { font-size: 1.6rem; margin: 8px 0; }
+  .hour-card .h-temp { font-size: 0.98rem; font-weight: 600; }
+  .hour-card .h-rain { font-size: 0.75rem; color: #7fd4ff; margin-top: 4px; }
+
+  /* ===== 頁尾 ===== */
+  footer.foot {
+    margin-top: 28px;
+    text-align: center;
+    color: var(--text-sub);
+    font-size: 0.82rem;
+  }
+
+  footer.foot a { color: var(--accent); text-decoration: none; }
+  footer.foot a:hover { text-decoration: underline; }
+
+  /* ===== 響應式 ===== */
+  @media (max-width: 640px) {
+    .wrap { padding: 20px 14px 36px; }
+    .card { padding: 18px 16px; }
+    .current { flex-direction: column; align-items: flex-start; }
+    .current-meta { text-align: left; }
+    .daily-row { grid-template-columns: 4.6em 2em 1fr auto; gap: 8px; padding: 10px 10px; }
+    .daily-row .desc { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <h1><span class="logo">🌏</span>台北天氣小站</h1>
+      <p>資料來源:Open-Meteo 開放天氣 API(免金鑰)</p>
+    </div>
+    <button class="refresh-btn" id="refreshBtn" type="button">
+      <span class="spin">⟳</span><span id="refreshLabel">重新整理</span>
+    </button>
+  </header>
+
+  <div id="status" role="status">正在載入台北天氣資料⋯</div>
+
+  <main id="content" hidden>
+
+    <!-- 現在天氣 -->
+    <section class="card">
+      <div class="current">
+        <div class="current-main">
+          <div class="current-icon" id="curIcon">⛅</div>
+          <div>
+            <div class="current-temp"><span id="curTemp">--</span><span class="unit">°C</span></div>
+            <div class="current-desc" id="curDesc">--</div>
+            <div class="current-feels">體感溫度 <span id="curFeels">--</span>°C</div>
+          </div>
+        </div>
+        <div class="current-meta">
+          <div class="place">📍 台北市(25.05°N, 121.53°E)</div>
+          <div>觀測時間:<span id="curTime">--</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 天氣細節 -->
+    <section class="card">
+      <h2>🔍 目前天氣細節</h2>
+      <div class="detail-grid">
+        <div class="detail-item">
+          <div class="label">💧 相對濕度</div>
+          <div class="value" id="dHumidity">--</div>
+        </div>
+        <div class="detail-item">
+          <div class="label">🌬️ 風速</div>
+          <div class="value" id="dWind">--</div>
+        </div>
+        <div class="detail-item">
+          <div class="label">🌧️ 降水量</div>
+          <div class="value" id="dPrecip">--</div>
+        </div>
+        <div class="detail-item">
+          <div class="label">⬆️ 今日最高</div>
+          <div class="value" id="dMax">--</div>
+        </div>
+        <div class="detail-item">
+          <div class="label">⬇️ 今日最低</div>
+          <div class="value" id="dMin">--</div>
+        </div>
+        <div class="detail-item">
+          <div class="label">☔ 降雨機率</div>
+          <div class="value" id="dRain">--</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 每日預報 -->
+    <section class="card">
+      <h2>📅 七天天氣預報</h2>
+      <div class="daily-list" id="dailyList"></div>
+    </section>
+
+    <!-- 逐時預報 -->
+    <section class="card">
+      <h2>⏰ 未來 24 小時逐時預報</h2>
+      <div class="hourly-scroll" id="hourlyList"></div>
+    </section>
+
+  </main>
+
+  <footer class="foot">
+    資料由 <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> 提供 ·
+    每 30 分鐘自動更新 · 最後更新:<span id="updatedAt">--</span>
+  </footer>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ===== 設定 =====
+  var LAT = 25.0478;      // 台北latitude
+  var LON = 121.5319;     // 台北longitude
+  var TZ  = "auto";
+  var REFRESH_MS = 30 * 60 * 1000; // 30 分鐘自動更新
+
+  var API_URL =
+    "https://api.open-meteo.com/v1/forecast" +
+    "?latitude=" + LAT +
+    "&longitude=" + LON +
+    "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m" +
+    "&hourly=temperature_2m,precipitation_probability,weather_code" +
+    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+    "&forecast_days=7" +
+    "&timezone=" + TZ;
+
+  // ===== WMO 天氣代碼 -> 中文描述與圖示 =====
+  var WMO = {
+    0:  ["晴朗", "☀️"],
+    1:  ["大致晴朗", "🌤️"],
+    2:  ["局部多雲", "⛅"],
+    3:  ["陰天", "☁️"],
+    45: ["霧", "🌫️"],
+    48: ["霧凇", "🌫️"],
+    51: ["小毛毛雨", "🌦️"],
+    53: ["毛毛雨", "🌦️"],
+    55: ["濃毛毛雨", "🌧️"],
+    56: ["凍毛毛雨", "🌧️"],
+    57: ["濃凍毛毛雨", "🌧️"],
+    61: ["小雨", "🌧️"],
+    63: ["中雨", "🌧️"],
+    65: ["大雨", "🌧️"],
+    66: ["凍雨", "🌧️"],
+    67: ["強凍雨", "🌧️"],
+    71: ["小雪", "🌨️"],
+    73: ["中雪", "🌨️"],
+    75: ["大雪", "❄️"],
+    77: ["雪粒", "🌨️"],
+    80: ["小陣雨", "🌦️"],
+    81: ["陣雨", "🌧️"],
+    82: ["強陣雨", "⛈️"],
+    85: ["小陣雪", "🌨️"],
+    86: ["陣雪", "🌨️"],
+    95: ["雷雨", "⛈️"],
+    96: ["雷雨帶小冰雹", "⛈️"],
+    99: ["雷雨帶大冰雹", "⛈️"]
+  };
+
+  function wmoDesc(code) {
+    var w = WMO[code];
+    return w ? w[0] : "未知天候";
+  }
+
+  function wmoIcon(code) {
+    var w = WMO[code];
+    return w ? w[1] : "❔";
+  }
+
+  // ===== 工具 =====
+  function $(id) { return document.getElementById(id); }
+
+  function fmtTime(iso, withHourMin) {
+    // "2026-12-28T13:30" -> 取本地字串直接裁切,避免時區重複轉換
+    var d = new Date(iso);
+    if (isNaN(d)) return iso;
+    var hh = String(d.getHours()).padStart(2, "0");
+    var mm = String(d.getMinutes()).padStart(2, "0");
+    return withHourMin ? hh + ":" + mm : d.toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" }) + " " + hh + ":" + mm;
+  }
+
+  var DOW = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
+
+  function dayLabel(iso, idx) {
+    var d = new Date(iso + "T00:00:00");
+    if (idx === 0) return "今天";
+    if (idx === 1) return "明天";
+    return DOW[d.getDay()];
+  }
+
+  function round(n, digits) {
+    if (n === null || n === undefined || isNaN(n)) return "--";
+    return Number(n).toFixed(digits === undefined ? 0 : digits);
+  }
+
+  // ===== 渲染 =====
+  function render(data) {
+    var cur = data.current;
+    var daily = data.daily;
+    var hourly = data.hourly;
+
+    // 現在天氣
+    $("curIcon").textContent = wmoIcon(cur.weather_code);
+    $("curTemp").textContent = round(cur.temperature_2m, 1);
+    $("curDesc").textContent = wmoDesc(cur.weather_code);
+    $("curFeels").textContent = round(cur.apparent_temperature, 1);
+    $("curTime").textContent = fmtTime(cur.time, false);
+
+    // 細節
+    $("dHumidity").textContent = round(cur.relative_humidity_2m) + "%";
+    $("dWind").textContent = round(cur.wind_speed_10m, 1) + " km/h";
+    $("dPrecip").textContent = round(cur.precipitation, 1) + " mm";
+    $("dMax").textContent = round(daily.temperature_2m_max[0], 1) + "°";
+    $("dMin").textContent = round(daily.temperature_2m_min[0], 1) + "°";
+    $("dRain").textContent = round(daily.precipitation_probability_max[0]) + "%";
+
+    // 每日預報
+    var weekMin = Math.min.apply(null, daily.temperature_2m_min);
+    var weekMax = Math.max.apply(null, daily.temperature_2m_max);
+    var span = Math.max(weekMax - weekMin, 1);
+
+    var dailyHtml = "";
+    for (var i = 0; i < daily.time.length; i++) {
+      var lo = daily.temperature_2m_min[i];
+      var hi = daily.temperature_2m_max[i];
+      var left = ((lo - weekMin) / span * 100).toFixed(1);
+      var width = ((hi - lo) / span * 100).toFixed(1);
+      dailyHtml +=
+        '<div class="daily-row">' +
+          '<div class="day">' + dayLabel(daily.time[i], i) + '</div>' +
+          '<div class="icon">' + wmoIcon(daily.weather_code[i]) + '</div>' +
+          '<div class="bar-wrap">' +
+            '<div class="desc">' + wmoDesc(daily.weather_code[i]) + '</div>' +
+            '<div class="temp-bar"><div class="fill" style="left:' + left + '%;width:' + width + '%"></div></div>' +
+          '</div>' +
+          '<div class="temps"><span class="t-max">' + round(hi, 0) + '°</span> / <span class="t-min">' + round(lo, 0) + '°</span></div>' +
+        '</div>';
+    }
+    $("dailyList").innerHTML = dailyHtml;
+
+    // 逐時預報(取未來 24 筆)
+    var nowHour = cur.time.slice(0, 13); // "YYYY-MM-DDTHH"
+    var start = 0;
+    for (var j = 0; j < hourly.time.length; j++) {
+      if (hourly.time[j].slice(0, 13) >= nowHour) { start = j; break; }
+    }
+
+    var hourlyHtml = "";
+    for (var k = start; k < Math.min(start + 24, hourly.time.length); k++) {
+      var hr = new Date(hourly.time[k]);
+      var label = (k === start) ? "現在" : String(hr.getHours()).padStart(2, "0") + ":00";
+      hourlyHtml +=
+        '<div class="hour-card">' +
+          '<div class="h-time">' + label + '</div>' +
+          '<div class="h-icon">' + wmoIcon(hourly.weather_code[k]) + '</div>' +
+          '<div class="h-temp">' + round(hourly.temperature_2m[k], 0) + '°</div>' +
+          '<div class="h-rain">☔ ' + round(hourly.precipitation_probability[k]) + '%</div>' +
+        '</div>';
+    }
+    $("hourlyList").innerHTML = hourlyHtml;
+
+    $("updatedAt").textContent = new Date().toLocaleString("zh-TW", { hour12: false });
+  }
+
+  // ===== 載入 =====
+  function showError(msg) {
+    $("content").hidden = true;
+    var st = $("status");
+    st.hidden = false;
+    st.className = "error";
+    st.innerHTML = "";
+    var p = document.createElement("div");
+    p.textContent = "⚠️ " + msg;
+    var btn = document.createElement("button");
+    btn.className = "retry";
+    btn.type = "button";
+    btn.textContent = "重試";
+    btn.addEventListener("click", loadWeather);
+    st.appendChild(p);
+    st.appendChild(document.createElement("br"));
+    st.appendChild(btn);
+  }
+
+  function setLoading(on) {
+    var btn = $("refreshBtn");
+    btn.disabled = on;
+    btn.classList.toggle("loading", on);
+    $("refreshLabel").textContent = on ? "載入中⋯" : "重新整理";
+  }
+
+  function loadWeather() {
+    setLoading(true);
+    $("status").hidden = false;
+    $("status").className = "";
+    if ($("content").hidden) $("status").textContent = "正在載入台北天氣資料⋯";
+
+    fetch(API_URL)
+      .then(function (res) {
+        if (!res.ok) throw new Error("API 回應錯誤(HTTP " + res.status + ")");
+        return res.json();
+      })
+      .then(function (data) {
+        if (!data || !data.current || !data.daily || !data.hourly) {
+          throw new Error("資料格式不完整");
+        }
+        render(data);
+        $("status").hidden = true;
+        $("content").hidden = false;
+      })
+      .catch(function (err) {
+        showError("無法取得天氣資料:" + (err && err.message ? err.message : "未知錯誤"));
+      })
+      .then(function () {
+        setLoading(false);
+      });
+  }
+
+  // ===== 綁定 =====
+  $("refreshBtn").addEventListener("click", loadWeather);
+  setInterval(loadWeather, REFRESH_MS);
+  loadWeather();
+})();
+</script>
+</body>
+</html>

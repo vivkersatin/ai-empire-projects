@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0a1633">
+<title>番茄鐘</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --bg1:#050a1c; --bg2:#0a1633;
+    --card:rgba(148,180,255,.06);
+    --line:rgba(148,180,255,.16);
+    --text:#e8eeff; --muted:#8fa3cf;
+    --accent:#6ea8ff; --accent2:#4dd6c1;
+  }
+  html,body{height:100%}
+  body{
+    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+    background:
+      radial-gradient(1200px 800px at 20% -10%, #14275c 0%, transparent 60%),
+      radial-gradient(1000px 700px at 110% 110%, #0e2a55 0%, transparent 55%),
+      linear-gradient(160deg, var(--bg1), var(--bg2));
+    color:var(--text);
+    min-height:100vh;
+    display:flex; align-items:center; justify-content:center;
+    padding:24px;
+  }
+  .card{
+    width:min(100%,420px);
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:24px;
+    padding:clamp(20px,5vw,36px);
+    text-align:center;
+    backdrop-filter:blur(12px);
+    -webkit-backdrop-filter:blur(12px);
+    box-shadow:0 24px 60px rgba(0,0,0,.45);
+  }
+  h1{font-size:clamp(1.3rem,5vw,1.6rem);font-weight:700;letter-spacing:.04em;margin-bottom:18px}
+  .modes{display:flex;gap:8px;justify-content:center;margin-bottom:22px;flex-wrap:wrap}
+  .pill{
+    font-size:.85rem;padding:6px 14px;border-radius:999px;
+    border:1px solid var(--line);color:var(--muted);
+    transition:all .25s;
+  }
+  .pill.active{color:#fff;background:rgba(110,168,255,.18);border-color:var(--accent)}
+  body.break .pill.active{background:rgba(77,214,193,.15);border-color:var(--accent2)}
+  .ring-wrap{position:relative;width:min(72vw,280px);margin:0 auto 24px}
+  svg{width:100%;height:auto;display:block;transform:rotate(-90deg)}
+  .ring-bg{fill:none;stroke:rgba(148,180,255,.12);stroke-width:10}
+  .ring-fg{
+    fill:none;stroke:var(--accent);stroke-width:10;stroke-linecap:round;
+    stroke-dasharray:565.49;
+    transition:stroke-dashoffset .2s linear, stroke .3s;
+    filter:drop-shadow(0 0 6px rgba(110,168,255,.5));
+  }
+  body.break .ring-fg{stroke:var(--accent2);filter:drop-shadow(0 0 6px rgba(77,214,193,.5))}
+  .time{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+  #timeText{font-size:clamp(2.4rem,13vw,3.6rem);font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+  .phase{font-size:.9rem;color:var(--muted)}
+  .controls{display:flex;gap:12px;justify-content:center;margin-bottom:18px;flex-wrap:wrap}
+  .btn{
+    font:inherit;font-size:1rem;font-weight:600;
+    padding:12px 30px;border-radius:14px;border:1px solid transparent;
+    cursor:pointer;transition:transform .12s, opacity .2s, background .2s, color .2s;
+  }
+  .btn:active{transform:scale(.96)}
+  .btn.primary{background:linear-gradient(135deg,#3f7bff,#6ea8ff);color:#fff;box-shadow:0 8px 24px rgba(63,123,255,.35)}
+  body.break .btn.primary{background:linear-gradient(135deg,#1fae97,#4dd6c1);box-shadow:0 8px 24px rgba(77,214,193,.3)}
+  .btn.ghost{background:transparent;color:var(--muted);border-color:var(--line)}
+  .btn.ghost:hover{color:var(--text)}
+  .stats{font-size:.9rem;color:var(--muted)}
+  .stats b{color:var(--text)}
+  .hint{margin-top:10px;font-size:.75rem;color:rgba(143,163,207,.6)}
+  .toast{
+    position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);
+    background:rgba(20,35,75,.95);border:1px solid var(--line);color:var(--text);
+    padding:12px 22px;border-radius:14px;font-size:.95rem;
+    opacity:0;pointer-events:none;transition:all .35s ease;
+    box-shadow:0 12px 32px rgba(0,0,0,.4);max-width:90vw;text-align:center;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+  <main class="card">
+    <h1>🍅 番茄鐘</h1>
+
+    <div class="modes">
+      <span id="pillFocus" class="pill active">專注 25 分鐘</span>
+      <span id="pillBreak" class="pill">休息 5 分鐘</span>
+    </div>
+
+    <div class="ring-wrap">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <circle class="ring-bg" cx="100" cy="100" r="90"/>
+        <circle class="ring-fg" id="ring" cx="100" cy="100" r="90"/>
+      </svg>
+      <div class="time">
+        <div id="timeText">25:00</div>
+        <div id="phaseText" class="phase">準備開始專注</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button id="btnToggle" class="btn primary" type="button">開始</button>
+      <button id="btnReset" class="btn ghost" type="button">重置</button>
+    </div>
+
+    <div class="stats">今日已完成 <b id="count">0</b> 個番茄</div>
+    <div class="hint">提示：按空格鍵可開始／暫停</div>
+  </main>
+
+  <div id="toast" class="toast" role="status"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  var FOCUS = 25 * 60 * 1000;
+  var BREAK = 5 * 60 * 1000;
+  var CIRC = 2 * Math.PI * 90;
+
+  var mode = 'focus';        // 'focus' | 'break'
+  var total = FOCUS;
+  var remaining = FOCUS;
+  var endAt = null;
+  var ticking = null;
+  var done = 0;
+
+  var els = {
+    ring: document.getElementById('ring'),
+    timeText: document.getElementById('timeText'),
+    phaseText: document.getElementById('phaseText'),
+    toggle: document.getElementById('btnToggle'),
+    reset: document.getElementById('btnReset'),
+    count: document.getElementById('count'),
+    pillFocus: document.getElementById('pillFocus'),
+    pillBreak: document.getElementById('pillBreak'),
+    toast: document.getElementById('toast')
+  };
+
+  function isRunning(){ return ticking !== null; }
+
+  function fmt(ms){
+    var s = Math.max(0, Math.ceil(ms / 1000));
+    var m = Math.floor(s / 60);
+    return String(m).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  function render(){
+    els.timeText.textContent = fmt(remaining);
+    els.ring.style.strokeDashoffset = (CIRC * (1 - remaining / total)).toFixed(2);
+
+    els.toggle.textContent = isRunning() ? '暫停' : (remaining < total ? '繼續' : '開始');
+
+    els.pillFocus.classList.toggle('active', mode === 'focus');
+    els.pillBreak.classList.toggle('active', mode === 'break');
+    document.body.classList.toggle('break', mode === 'break');
+
+    if (isRunning()) {
+      els.phaseText.textContent = mode === 'focus' ? '專注中' : '休息中';
+    } else if (remaining < total) {
+      els.phaseText.textContent = '已暫停';
+    } else {
+      els.phaseText.textContent = mode === 'focus' ? '準備開始專注' : '準備開始休息';
+    }
+
+    document.title = isRunning()
+      ? fmt(remaining) + ' · ' + (mode === 'focus' ? '專注中' : '休息中')
+      : '番茄鐘';
+  }
+
+  function tick(){
+    remaining = endAt - Date.now();
+    if (remaining <= 0) {
+      remaining = 0;
+      render();
+      complete();
+      return;
+    }
+    render();
+  }
+
+  function start(){
+    ensureAudio();
+    if (isRunning()) return;
+    endAt = Date.now() + remaining;
+    ticking = setInterval(tick, 200);
+    render();
+  }
+
+  function pause(){
+    if (!isRunning()) return;
+    clearInterval(ticking);
+    ticking = null;
+    remaining = Math.max(0, endAt - Date.now());
+    render();
+  }
+
+  function toggle(){
+    if (isRunning()) pause(); else start();
+  }
+
+  function reset(){
+    if (isRunning()) { clearInterval(ticking); ticking = null; }
+    remaining = total;
+    endAt = null;
+    render();
+  }
+
+  function switchMode(next){
+    mode = next;
+    total = (next === 'focus') ? FOCUS : BREAK;
+    remaining = total;
+    endAt = null;
+    render();
+  }
+
+  function complete(){
+    clearInterval(ticking);
+    ticking = null;
+    playChime();
+    if (mode === 'focus') {
+      done += 1;
+      els.count.textContent = done;
+      switchMode('break');
+      toast('🎉 專注完成！休息 5 分鐘吧');
+    } else {
+      switchMode('focus');
+      toast('☕ 休息結束，開始下一輪專注！');
+    }
+  }
+
+  /* ---- WebAudio 提示音 ---- */
+  var actx = null;
+  function ensureAudio(){
+    if (!actx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) { try { actx = new AC(); } catch (e) { actx = null; } }
+    }
+    if (actx && actx.state === 'suspended') actx.resume();
+  }
+
+  function beep(freq, t0, dur){
+    var o = actx.createOscillator();
+    var g = actx.createGain();
+    o.type = 'sine';
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(0.25, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g);
+    g.connect(actx.destination);
+    o.start(t0);
+    o.stop(t0 + dur + 0.05);
+  }
+
+  function playChime(){
+    ensureAudio();
+    if (!actx) return;
+    var t = actx.currentTime;
+    beep(880, t, 0.35);          // A5
+    beep(1108.73, t + 0.22, 0.35); // C#6
+    beep(1318.51, t + 0.44, 0.6);  // E6
+  }
+
+  /* ---- Toast ---- */
+  var toastTimer = null;
+  function toast(msg){
+    els.toast.textContent = msg;
+    els.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ els.toast.classList.remove('show'); }, 4000);
+  }
+
+  /* ---- 事件 ---- */
+  els.toggle.addEventListener('click', toggle);
+  els.reset.addEventListener('click', reset);
+  window.addEventListener('keydown', function(e){
+    if (e.code === 'Space' && e.target === document.body) {
+      e.preventDefault();
+      toggle();
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

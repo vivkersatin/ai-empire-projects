@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>匯率換算 - 即時貨幣轉換</title>
+<style>
+  :root {
+    --bg-deep: #060b1f;
+    --bg-mid: #0b1533;
+    --bg-card: #101c42;
+    --bg-input: #16244f;
+    --border: #24356e;
+    --accent: #4f8cff;
+    --accent-soft: #7aa8ff;
+    --text: #e8eeff;
+    --text-dim: #93a4cf;
+    --gold: #ffd479;
+    --ok: #58d6a3;
+    --err: #ff7a8a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+    background: radial-gradient(1200px 700px at 15% -10%, #14265c 0%, transparent 55%),
+                radial-gradient(1000px 600px at 110% 110%, #0e2a55 0%, transparent 50%),
+                linear-gradient(160deg, var(--bg-deep) 0%, var(--bg-mid) 100%);
+    background-attachment: fixed;
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 32px 16px 48px;
+  }
+  header { text-align: center; margin-bottom: 28px; }
+  header h1 {
+    font-size: clamp(1.5rem, 4vw, 2.2rem);
+    font-weight: 700;
+    letter-spacing: .06em;
+    background: linear-gradient(90deg, #cfe0ff, var(--accent-soft));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  header p { color: var(--text-dim); margin-top: 8px; font-size: .95rem; }
+  .card {
+    width: 100%;
+    max-width: 640px;
+    background: linear-gradient(180deg, rgba(22,36,79,.85), rgba(16,28,66,.92));
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 24px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.45);
+    backdrop-filter: blur(6px);
+  }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; }
+  .field { flex: 1 1 180px; display: flex; flex-direction: column; gap: 8px; }
+  label { font-size: .85rem; color: var(--text-dim); letter-spacing: .04em; }
+  input, select {
+    width: 100%;
+    padding: 12px 14px;
+    font-size: 1.05rem;
+    color: var(--text);
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    outline: none;
+    transition: border-color .2s, box-shadow .2s;
+    font-family: inherit;
+  }
+  input:focus, select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(79,140,255,.22);
+  }
+  select { appearance: none; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2393a4cf' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    padding-right: 38px;
+  }
+  select option { background: var(--bg-card); color: var(--text); }
+  .swap-wrap { display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px; }
+  #swapBtn {
+    width: 46px; height: 46px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--bg-input);
+    color: var(--accent-soft);
+    font-size: 1.25rem;
+    cursor: pointer;
+    transition: transform .3s, background .2s, box-shadow .2s;
+  }
+  #swapBtn:hover { background: #1b2c60; box-shadow: 0 0 14px rgba(79,140,255,.35); transform: rotate(180deg); }
+  .rate-line {
+    margin-top: 18px;
+    padding: 14px 16px;
+    background: rgba(6,11,31,.55);
+    border: 1px dashed var(--border);
+    border-radius: 12px;
+    font-size: .95rem;
+    color: var(--text-dim);
+    text-align: center;
+    line-height: 1.7;
+  }
+  .rate-line strong { color: var(--gold); font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+  .result {
+    margin-top: 16px;
+    text-align: center;
+  }
+  .result .amount {
+    font-size: clamp(1.6rem, 6vw, 2.4rem);
+    font-weight: 700;
+    color: var(--ok);
+    font-variant-numeric: tabular-nums;
+    word-break: break-all;
+  }
+  .result .sub { color: var(--text-dim); font-size: .9rem; margin-top: 6px; }
+  .status { margin-top: 14px; text-align: center; font-size: .82rem; color: var(--text-dim); min-height: 1.2em; }
+  .status.err { color: var(--err); }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 22px; max-width: 640px; width: 100%; }
+  .chip {
+    padding: 8px 16px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: rgba(16,28,66,.7);
+    color: var(--text-dim);
+    font-size: .85rem;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .chip:hover, .chip.active { color: var(--text); border-color: var(--accent); background: rgba(79,140,255,.18); }
+  .chip b { font-weight: 600; color: var(--accent-soft); }
+  footer { margin-top: auto; padding-top: 32px; font-size: .78rem; color: #5b6c99; text-align: center; line-height: 1.8; }
+  .spinner {
+    display: inline-block; width: 14px; height: 14px;
+    border: 2px solid var(--text-dim); border-top-color: transparent;
+    border-radius: 50%; animation: spin .8s linear infinite;
+    vertical-align: -2px; margin-right: 6px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (max-width: 520px) {
+    .row { flex-direction: column; }
+    .swap-wrap { transform: rotate(90deg); padding: 0; align-self: center; }
+    .card { padding: 18px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>💱 匯率換算</h1>
+  <p>即時匯率，來自 open.er-api.com（免金鑰）</p>
+</header>
+
+<main class="card" role="main">
+  <div class="row">
+    <div class="field">
+      <label for="amount">金額</label>
+      <input id="amount" type="number" inputmode="decimal" min="0" step="any" value="100">
+    </div>
+    <div class="field">
+      <label for="from">從</label>
+      <select id="from"></select>
+    </div>
+    <div class="swap-wrap">
+      <button id="swapBtn" type="button" title="交換幣別" aria-label="交換幣別">⇄</button>
+    </div>
+    <div class="field">
+      <label for="to">到</label>
+      <select id="to"></select>
+    </div>
+  </div>
+
+  <div class="rate-line" id="rateLine">載入匯率中…</div>
+
+  <div class="result" aria-live="polite">
+    <div class="amount" id="resultAmount">—</div>
+    <div class="sub" id="resultSub"></div>
+  </div>
+
+  <div class="status" id="status"></div>
+</main>
+
+<div class="chips" id="chips"></div>
+
+<footer>
+  資料來源：ExchangeRate-API（open.er-api.com）｜每日更新一次<br>
+  換算結果僅供參考，實際交易以銀行與機場報價為準
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  var API = "https://open.er-api.com/v6/latest/";
+  var CURRENCIES = [
+    { code: "TWD", name: "新台幣", flag: "🇹🇼" },
+    { code: "USD", name: "美元",   flag: "🇺🇸" },
+    { code: "JPY", name: "日圓",   flag: "🇯🇵" },
+    { code: "EUR", name: "歐元",   flag: "🇪🇺" }
+  ];
+  var NAMES = {};
+  CURRENCIES.forEach(function (c) { NAMES[c.code] = c; });
+
+  var elFrom = document.getElementById("from");
+  var elTo = document.getElementById("to");
+  var elAmount = document.getElementById("amount");
+  var elRate = document.getElementById("rateLine");
+  var elResult = document.getElementById("resultAmount");
+  var elResultSub = document.getElementById("resultSub");
+  var elStatus = document.getElementById("status");
+  var elSwap = document.getElementById("swapBtn");
+  var elChips = document.getElementById("chips");
+
+  var rates = null;          // rates[base][quote]
+  var updatedAt = "";
+  var cache = {};            // base -> promise
+
+  function buildOptions() {
+    [elFrom, elTo].forEach(function (sel) {
+      CURRENCIES.forEach(function (c) {
+        var opt = document.createElement("option");
+        opt.value = c.code;
+        opt.textContent = c.flag + " " + c.code + "（" + c.name + "）";
+        sel.appendChild(opt);
+      });
+    });
+    elFrom.value = "USD";
+    elTo.value = "TWD";
+  }
+
+  function fmt(n, code) {
+    if (!isFinite(n)) return "—";
+    var digits = (code === "JPY") ? 0 : 2;
+    try {
+      return n.toLocaleString("zh-TW", {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits
+      });
+    } catch (e) {
+      return n.toFixed(digits);
+    }
+  }
+
+  function loadRates(base) {
+    if (cache[base]) return cache[base];
+    cache[base] = fetch(API + base)
+      .then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      })
+      .then(function (data) {
+        if (data.result !== "success" || !data.rates) throw new Error("資料格式異常");
+        rates = data.rates;
+        updatedAt = data.time_last_update_utc || "";
+        return rates;
+      })
+      .catch(function (err) {
+        delete cache[base];
+        throw err;
+      });
+    return cache[base];
+  }
+
+  function render() {
+    var from = elFrom.value, to = elTo.value;
+    var amount = parseFloat(elAmount.value);
+    if (isNaN(amount)) amount = 0;
+
+    if (!rates) { elResult.textContent = "—"; elResultSub.textContent = ""; return; }
+
+    var r = rates[from] && rates[to] ? rates[to] : NaN;
+    if (!isFinite(r)) {
+      elRate.innerHTML = "查無 " + from + " → " + to + " 匯率";
+      elResult.textContent = "—";
+      return;
+    }
+
+    var inv = 1 / r;
+    elRate.innerHTML =
+      "1 " + from + " ＝ <strong>" + fmt(r, to) + "</strong> " + to +
+      "<br>1 " + to + " ＝ <strong>" + fmt(inv, from) + "</strong> " + from;
+
+    var out = amount * r;
+    elResult.textContent = fmt(amount, from) + " " + from + " ＝ " + fmt(out, to) + " " + to;
+    elResultSub.textContent = NAMES[to].flag + " " + NAMES[to].name;
+  }
+
+  function setStatus(msg, isErr) {
+    elStatus.className = "status" + (isErr ? " err" : "");
+    elStatus.innerHTML = msg;
+  }
+
+  function refreshChips() {
+    elChips.innerHTML = "";
+    if (!rates) return;
+    var base = elFrom.value;
+    CURRENCIES.forEach(function (c) {
+      if (c.code === base) return;
+      var chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "chip";
+      var v = rates[base] ? rates[base][c.code] : NaN;
+      chip.innerHTML = c.flag + " <b>" + c.code + "</b> " + (isFinite(v) ? fmt(v, c.code) : "—");
+      chip.onclick = function () { elTo.value = c.code; update(); };
+      elChips.appendChild(chip);
+    });
+  }
+
+  function update() {
+    var from = elFrom.value;
+    setStatus('<span class="spinner"></span>更新匯率中…', false);
+    loadRates(from).then(function () {
+      var d = new Date();
+      setStatus("匯率更新時間：" + (updatedAt || d.toLocaleString("zh-TW")) + "（UTC）", false);
+      render();
+      refreshChips();
+    }).catch(function (err) {
+      setStatus("⚠ 無法取得匯率：" + err.message + "，請確認網路連線後重試。", true);
+      elRate.textContent = "匯率載入失敗";
+    });
+  }
+
+  elFrom.addEventListener("change", update);
+  elTo.addEventListener("change", render);
+  elAmount.addEventListener("input", render);
+  elSwap.addEventListener("click", function () {
+    var f = elFrom.value;
+    elFrom.value = elTo.value;
+    elTo.value = f;
+    update();
+  });
+
+  buildOptions();
+  update();
+})();
+</script>
+</body>
+</html>

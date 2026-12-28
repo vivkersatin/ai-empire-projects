@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>中文打字測速｜WPM 與正確率</title>
+<style>
+  :root{
+    --bg0:#050b1e;
+    --panel:linear-gradient(180deg,rgba(23,44,94,.55),rgba(10,22,51,.85));
+    --line:rgba(79,142,247,.25);
+    --text:#dce7ff;
+    --dim:#5d729e;
+    --accent:#4f8ef7;
+    --accent2:#38bdf8;
+    --good:#6ee7b7;
+    --bad:#fda4af;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{min-height:100%;}
+  body{
+    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC","Segoe UI",sans-serif;
+    background-color:var(--bg0);
+    background-image:radial-gradient(1100px 620px at 50% -10%,#16336f 0%,#0a1633 48%,#050b1e 100%);
+    background-attachment:fixed;
+    color:var(--text);
+    display:flex;justify-content:center;
+    padding:clamp(12px,3vw,36px);
+  }
+  .wrap{width:100%;max-width:880px;}
+
+  header{text-align:center;margin-bottom:22px;}
+  h1{
+    font-size:clamp(1.5rem,4.5vw,2.1rem);letter-spacing:.08em;
+    background:linear-gradient(90deg,#7db4ff,#38bdf8);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .sub{color:var(--dim);font-size:.9rem;margin-top:6px;}
+
+  .toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;}
+  .seg{display:flex;gap:4px;background:rgba(10,22,51,.8);border:1px solid var(--line);border-radius:999px;padding:4px;}
+  .seg button{
+    border:0;background:transparent;color:var(--dim);cursor:pointer;
+    font-family:inherit;font-size:.95rem;padding:8px 16px;border-radius:999px;
+    touch-action:manipulation;transition:color .2s,background .2s;
+  }
+  .seg button.active{
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    color:#fff;box-shadow:0 4px 14px rgba(56,189,248,.35);
+  }
+  #restartBtn{
+    border:1px solid var(--line);background:rgba(10,22,51,.8);color:var(--text);
+    cursor:pointer;font-family:inherit;font-size:.95rem;padding:9px 20px;border-radius:999px;
+    touch-action:manipulation;transition:.2s;
+  }
+  #restartBtn:hover{border-color:var(--accent2);color:#fff;}
+
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px;}
+  .stat{
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:12px 8px;text-align:center;
+  }
+  .stat b{display:block;font-size:clamp(1.3rem,3.5vw,1.75rem);color:#fff;font-variant-numeric:tabular-nums;}
+  .stat span{font-size:.78rem;color:var(--dim);letter-spacing:.06em;}
+  @media(max-width:560px){.stats{grid-template-columns:repeat(2,1fr);}}
+
+  .progress{height:6px;background:rgba(79,142,247,.15);border-radius:99px;overflow:hidden;margin-bottom:14px;}
+  #bar{height:100%;width:0%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:99px;transition:width .2s;}
+
+  .board{
+    position:relative;background:var(--panel);border:1px solid var(--line);
+    border-radius:18px;padding:clamp(16px,3vw,28px);min-height:220px;
+    box-shadow:0 18px 50px rgba(2,8,26,.5);cursor:text;
+  }
+  .text{
+    max-height:320px;overflow-y:auto;
+    font-size:clamp(1.15rem,2.6vw,1.5rem);line-height:2.05;letter-spacing:.05em;
+    user-select:none;-webkit-user-select:none;
+    scrollbar-width:thin;scrollbar-color:rgba(79,142,247,.35) transparent;
+  }
+  .text::-webkit-scrollbar{width:8px;}
+  .text::-webkit-scrollbar-thumb{background:rgba(79,142,247,.3);border-radius:99px;}
+  .sent{margin-right:.8em;}
+  .ch{color:var(--dim);border-radius:4px;transition:color .1s;}
+  .ch.ok{color:var(--good);}
+  .ch.bad{color:var(--bad);background:rgba(248,113,113,.16);}
+  .ch.cur{color:var(--accent2);background:rgba(79,142,247,.3);animation:caret 1.1s steps(1) infinite;}
+  @keyframes caret{50%{background:rgba(79,142,247,.08);}}
+
+  #focusHint{
+    position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:2;display:none;
+    background:rgba(10,22,51,.92);border:1px solid var(--line);border-radius:999px;
+    padding:6px 16px;font-size:.85rem;color:var(--dim);white-space:nowrap;cursor:pointer;
+  }
+  #focusHint.show{display:block;}
+  .overlay{
+    position:absolute;inset:0;z-index:3;border-radius:inherit;
+    display:flex;align-items:center;justify-content:center;text-align:center;
+    background:rgba(5,11,30,.8);backdrop-filter:blur(6px);padding:20px;
+  }
+  .overlay.hidden{display:none;}
+  .ocard{max-width:440px;}
+  .oicon{font-size:2.6rem;margin-bottom:8px;}
+  .ocard h2{font-size:1.3rem;margin-bottom:8px;}
+  .ohint{color:var(--dim);font-size:.9rem;line-height:1.7;margin-bottom:18px;}
+  .grade{font-size:1.15rem;color:var(--accent2);margin-bottom:12px;}
+  .rgrid{display:grid;grid-template-columns:repeat(3,minmax(96px,1fr));gap:10px;margin-bottom:18px;}
+  @media(max-width:480px){.rgrid{grid-template-columns:repeat(2,1fr);}}
+  .rcell{background:rgba(79,142,247,.08);border:1px solid var(--line);border-radius:12px;padding:10px 6px;}
+  .rcell b{display:block;font-size:1.4rem;color:#fff;font-variant-numeric:tabular-nums;}
+  .rcell span{font-size:.74rem;color:var(--dim);}
+
+  .btn{
+    border:0;cursor:pointer;font-family:inherit;font-size:1rem;color:#fff;
+    padding:11px 30px;border-radius:999px;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    box-shadow:0 6px 18px rgba(56,189,248,.35);
+    touch-action:manipulation;transition:.2s;
+  }
+  .btn:hover{transform:translateY(-1px);filter:brightness(1.08);}
+
+  footer{margin-top:14px;text-align:center;color:var(--dim);font-size:.8rem;line-height:1.9;}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>⌨️ 中文打字測速</h1>
+    <p class="sub">繁體中文句子計時測驗，即時計算 WPM 與正確率</p>
+  </header>
+
+  <section class="toolbar">
+    <div class="seg" id="seg" role="group" aria-label="測驗時長">
+      <button data-sec="30" type="button">30 秒</button>
+      <button data-sec="60" class="active" type="button">60 秒</button>
+      <button data-sec="120" type="button">120 秒</button>
+    </div>
+    <button id="restartBtn" type="button">↻ 重新開始</button>
+  </section>
+
+  <section class="stats" aria-live="polite">
+    <div class="stat"><b id="statTime">60</b><span>剩餘秒數</span></div>
+    <div class="stat"><b id="statSpeed">0</b><span>WPM（字／分）</span></div>
+    <div class="stat"><b id="statAcc">100%</b><span>正確率</span></div>
+    <div class="stat"><b id="statChars">0</b><span>已輸入字數</span></div>
+  </section>
+
+  <div class="progress"><div id="bar"></div></div>
+
+  <section class="board" id="board">
+    <div id="focusHint">🖱️ 已失焦，點擊此處繼續輸入</div>
+    <div class="text" id="text"></div>
+    <input id="ime" type="text" aria-label="中文輸入框"
+      autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+      style="position:absolute;left:50%;top:50%;opacity:0;width:1px;height:1px;font-size:16px;border:0;background:transparent;" />
+    <div class="overlay" id="overlay">
+      <div class="ocard" id="ocard"></div>
+    </div>
+  </section>
+
+  <footer>
+    支援新注音、嘸蝦米、倉頡等中文輸入法（IME 組字中不計分，選字確定後才比對）。<br />
+    已停用貼上與拖放；計時於第一次輸入時自動開始，倒數結束或打完全部句子即完成。
+  </footer>
+</main>
+
+<script>
+"use strict";
+const SENTENCES=[
+  "學習打字最好的方法，就是每天練習一小段時間。",
+  "科技改變了生活，也改變了我們溝通的方式。",
+  "清晨的陽光透過窗簾，灑落在一本舊書上。",
+  "堅持不懈的人，總能在關鍵時刻迎頭趕上。",
+  "寫程式就像堆積木，把小問題組成大系統。",
+  "夜晚的城市燈火通明，像是一條發光的河。",
+  "時間過得很快，珍惜與家人相處的每個瞬間。",
+  "閱讀能讓一個人的視野更加開闊。",
+  "咖啡的香氣在午後的小店裡慢慢飄散。",
+  "遇到困難時，換個角度想，也許就有新的辦法。",
+  "海浪一遍遍拍打沙灘，聲音規律而溫柔。",
+  "好的工具能提升效率，熟練的技巧才是關鍵。",
+  "春天來了，公園裡的花一朵一朵地綻放。",
+  "失敗不是結局，放棄才是。",
+  "他用幾個月的時間，終於學會彈奏心愛的曲子。",
+  "雨後的天空特別藍，空氣裡帶著青草的味道。",
+  "練習時，節奏比一時的速度更重要。",
+  "一本書讀完後，留下的往往不是情節，而是感受。",
+  "遠方的山巒層層疊疊，在雲霧中若隱若現。",
+  "每天進步一點點，長期累積就會產生巨大的變化。",
+  "朋友一句真誠的問候，能溫暖整個冬天。",
+  "市場裡人來人往，充滿熱鬧的生活氣息。",
+  "星星點點的燈火，裝點著寂靜山村的夜晚。",
+  "快速但不精確的輸入，往往需要更多時間修改。",
+  "老樹下的石桌，承載了許多人的童年回憶。",
+  "計畫再好，也要靠實際行動才能完成。",
+  "風鈴在陽台上輕輕作響，聲音清脆好聽。",
+  "把複雜的事情簡單化，是一種難得的能力。",
+  "心靜的時候，連風聲都像在溫柔地訴說。",
+  "打字不只是快，更是一種與文字對話的方式。"
+];
+
+const $=id=>document.getElementById(id);
+const textEl=$("text"),input=$("ime"),overlay=$("overlay"),ocard=$("ocard"),bar=$("bar"),
+      statTime=$("statTime"),statSpeed=$("statSpeed"),statAcc=$("statAcc"),
+      statChars=$("statChars"),focusHint=$("focusHint"),board=$("board");
+
+let pool=[],spans=[],sentences=[],
+    typed=[],prevN=0,cursorEl=null,
+    duration=60,started=false,startTime=0,timerId=null,ended=false,composing=false,
+    totalKeys=0,correctKeys=0;
+
+function shuffle(a){
+  for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    const t=a[i];a[i]=a[j];a[j]=t;
+  }
+  return a;
+}
+
+function buildPool(){
+  const arr=shuffle(SENTENCES.slice());
+  sentences=[];
+  let str="",i=0;
+  while(str.length<2600){
+    if(i>0&&i%arr.length===0)shuffle(arr);
+    const s=arr[i%arr.length];
+    sentences.push(s);
+    str+=s;
+    i++;
+  }
+  pool=[...str];
+}
+
+function render(){
+  textEl.innerHTML="";
+  spans=[];
+  const frag=document.createDocumentFragment();
+  for(const s of sentences){
+    const w=document.createElement("span");
+    w.className="sent";
+    for(const ch of s){
+      const sp=document.createElement("span");
+      sp.className="ch";
+      sp.textContent=ch;
+      w.appendChild(sp);
+      spans.push(sp);
+    }
+    frag.appendChild(w);
+  }
+  textEl.appendChild(frag);
+}
+
+function renderDiff(){
+  const n=typed.length;
+  if(prevN>n){
+    for(let i=n;i<Math.min(prevN,spans.length);i++)spans[i].className="ch";
+  }
+  for(let i=Math.min(n,prevN);i<n&&i<spans.length;i++){
+    spans[i].className=(typed[i]===pool[i])?"ch ok":"ch bad";
+  }
+  if(cursorEl)cursorEl.classList.remove("cur");
+  cursorEl=spans[n]||null;
+  if(cursorEl)cursorEl.classList.add("cur");
+  prevN=n;
+  if(cursorEl){
+    const target=cursorEl.offsetTop-textEl.clientHeight/2+cursorEl.offsetHeight/2;
+    textEl.scrollTop=Math.max(0,target);
+  }
+  statChars.textContent=n;
+}
+
+function currentCorrectCount(){
+  let c=0;
+  const n=Math.min(typed.length,pool.length);
+  for(let i=0;i<n;i++)if(typed[i]===pool[i])c++;
+  return c;
+}
+
+function updateLiveStats(){
+  const elapsed=started?(performance.now()-startTime)/1000:0;
+  statTime.textContent=Math.max(0,Math.ceil(duration-elapsed));
+  const mins=elapsed/60;
+  statSpeed.textContent=mins>0?Math.round(currentCorrectCount()/mins):0;
+  statAcc.textContent=(totalKeys?Math.round(correctKeys/totalKeys*100):100)+"%";
+  bar.style.width=Math.min(100,typed.length/pool.length*100)+"%";
+}
+
+function tick(){
+  updateLiveStats();
+  if(started&&!ended&&(performance.now()-startTime)/1000>=duration)finish();
+}
+
+function startTimer(){
+  started=true;
+  startTime=performance.now();
+  timerId=setInterval(tick,100);
+}
+
+function grade(wpm,acc){
+  if(wpm>=80&&acc>=97)return "🏆 鍵盤之神";
+  if(wpm>=60)return "🚀 打字高手";
+  if(wpm>=40)return "⚡ 流暢上手";
+  if(wpm>=20)return "🌱 漸入佳境";
+  return "💪 繼續加油";
+}
+
+function finish(){
+  ended=true;
+  if(timerId){clearInterval(timerId);timerId=null;}
+  updateLiveStats();
+  if(cursorEl)cursorEl.classList.remove("cur");
+  cursorEl=null;
+  const elapsedSec=started?Math.min(duration,(performance.now()-startTime)/1000):0;
+  const mins=elapsedSec/60;
+  const correct=currentCorrectCount();
+  const wpm=mins>0?Math.round(correct/mins):0;
+  const raw=mins>0?Math.round(totalKeys/mins):0;
+  const acc=totalKeys?Math.round(correctKeys/totalKeys*100):0;
+  ocard.innerHTML=
+    '<div class="oicon">🎉</div>'+
+    '<h2>測驗結束</h2>'+
+    '<p class="grade">'+grade(wpm,acc)+'</p>'+
+    '<div class="rgrid">'+
+      '<div class="rcell"><b>'+wpm+'</b><span>WPM（字／分）</span></div>'+
+      '<div class="rcell"><b>'+acc+'%</b><span>正確率</span></div>'+
+      '<div class="rcell"><b>'+correct+'</b><span>正確字數</span></div>'+
+      '<div class="rcell"><b>'+(totalKeys-correctKeys)+'</b><span>錯誤按鍵</span></div>'+
+      '<div class="rcell"><b>'+raw+'</b><span>原始速度</span></div>'+
+      '<div class="rcell"><b>'+elapsedSec.toFixed(1)+'s</b><span>測驗用時</span></div>'+
+    '</div>'+
+    '<button class="btn" id="againBtn" type="button">再測一次</button>';
+  overlay.classList.remove("hidden");
+  $("againBtn").addEventListener("click",restart);
+  input.blur();
+}
+
+function processInsert(text){
+  if(ended)return;
+  if(!started)startTimer();
+  for(const ch of text){
+    const i=typed.length;
+    if(i<pool.length&&ch===pool[i])correctKeys++;
+    totalKeys++;
+    typed.push(ch);
+  }
+  renderDiff();
+  if(typed.length>=pool.length)finish();
+}
+
+function processBackspace(){
+  if(ended||!typed.length)return;
+  typed.pop();
+  renderDiff();
+}
+
+function restart(){
+  if(timerId){clearInterval(timerId);timerId=null;}
+  started=false;ended=false;composing=false;
+  typed=[];prevN=0;cursorEl=null;
+  totalKeys=0;correctKeys=0;
+  buildPool();
+  render();
+  statTime.textContent=duration;
+  statSpeed.textContent=0;
+  statAcc.textContent="100%";
+  statChars.textContent=0;
+  bar.style.width="0%";
+  input.value="";
+  overlay.classList.add("hidden");
+  focusHint.classList.remove("show");
+  input.focus();
+}
+
+function showStartOverlay(){
+  ocard.innerHTML=
+    '<div class="oicon">⌨️</div>'+
+    '<h2>計時中文打字測驗</h2>'+
+    '<p class="ohint">選擇時長後點擊開始，第一次輸入即自動計時。<br />支援中文輸入法（IME），組字中不計分，選字確定後才比對。</p>'+
+    '<button class="btn" id="startBtn" type="button">開始測驗</button>';
+  overlay.classList.remove("hidden");
+  $("startBtn").addEventListener("click",()=>{
+    overlay.classList.add("hidden");
+    input.focus();
+  });
+}
+
+/* ---- 事件 ---- */
+input.addEventListener("compositionstart",()=>{composing=true;});
+input.addEventListener("compositionend",e=>{
+  composing=false;
+  const t=(e.data!=null?e.data:input.value)||"";
+  input.value="";
+  if(t)processInsert(t);
+});
+input.addEventListener("input",e=>{
+  if(composing||e.isComposing)return;
+  const t=input.value;
+  input.value="";
+  if(t)processInsert(t);
+});
+input.addEventListener("keydown",e=>{
+  if(ended&&e.key==="Enter"){e.preventDefault();restart();return;}
+  if(e.key==="Escape"){composing=false;input.value="";return;}
+  if(e.key==="Backspace"&&!composing){e.preventDefault();processBackspace();}
+});
+input.addEventListener("paste",e=>e.preventDefault());
+input.addEventListener("drop",e=>e.preventDefault());
+input.addEventListener("focus",()=>focusHint.classList.remove("show"));
+input.addEventListener("blur",()=>{if(!ended)focusHint.classList.add("show");});
+focusHint.addEventListener("click",()=>input.focus());
+board.addEventListener("click",()=>{if(!ended&&overlay.classList.contains("hidden"))input.focus();});
+
+$("seg").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-sec]");
+  if(!b)return;
+  duration=parseInt(b.dataset.sec,10);
+  for(const btn of $("seg").querySelectorAll("button"))btn.classList.toggle("active",btn===b);
+  restart();
+});
+$("restartBtn").addEventListener("click",restart);
+
+/* ---- 初始化 ---- */
+buildPool();
+render();
+updateLiveStats();
+showStartOverlay();
+</script>
+</body>
+</html>

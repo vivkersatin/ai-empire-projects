@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>石頭小騎士：AI小鎮守衛戰</title>
+<style>
+:root{
+  --bg0:#050b1d; --bg1:#0a1633; --bg2:#12244d;
+  --panel:rgba(18,36,77,.72); --panel2:rgba(10,22,51,.92);
+  --line:#274a8f; --line2:#3b66b8;
+  --text:#dbe7ff; --dim:#8ea9d9; --faint:#5f7cb0;
+  --acc:#4da3ff; --acc2:#7cc4ff; --gold:#ffd166;
+  --hp:#ff5d73; --mp:#4da3ff; --ok:#5dd39e;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC","Heiti TC",sans-serif;
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(77,163,255,.16), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(124,58,237,.14), transparent 60%),
+    linear-gradient(165deg,var(--bg0),var(--bg1) 55%,var(--bg2));
+  background-attachment:fixed;
+  color:var(--text); min-height:100vh;
+}
+.wrap{max-width:760px;margin:0 auto;padding:14px 14px 40px}
+.hidden{display:none!important}
+button{font-family:inherit}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:44px;padding:9px 16px;border-radius:12px;cursor:pointer;
+  border:1px solid var(--line2);color:var(--text);font-size:15px;
+  background:linear-gradient(180deg,rgba(59,102,184,.35),rgba(24,48,102,.55));
+  transition:transform .08s, filter .15s, box-shadow .15s;
+  user-select:none;-webkit-user-select:none;
+}
+.btn:hover{filter:brightness(1.18);box-shadow:0 0 14px rgba(77,163,255,.25)}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.4;cursor:not-allowed;filter:none;box-shadow:none}
+.btn.primary{background:linear-gradient(180deg,#2f6fd8,#1d4a9e);border-color:#5d9bff;font-weight:700}
+.btn.gold{background:linear-gradient(180deg,#a8811f,#7a5c12);border-color:#ffd166;color:#fff6dd}
+.btn.danger{background:linear-gradient(180deg,#8f2740,#5f1a2c);border-color:#ff5d73}
+.btn.ghost{background:rgba(10,22,51,.5);border-color:var(--line)}
+.btn.sm{min-height:36px;padding:5px 12px;font-size:13px;border-radius:10px}
+.btn.block{width:100%;margin-top:8px}
+.card{
+  background:var(--panel);border:1px solid var(--line);border-radius:16px;
+  padding:14px;margin-bottom:12px;backdrop-filter:blur(6px);
+  box-shadow:0 6px 24px rgba(0,0,0,.25);
+}
+.bar{height:10px;background:#081228;border:1px solid rgba(43,74,134,.6);border-radius:99px;overflow:hidden}
+.bar>i{display:block;height:100%;border-radius:99px;transition:width .35s}
+.bar.hp>i{background:linear-gradient(90deg,#ff5d73,#ff9d76)}
+.bar.mp>i{background:linear-gradient(90deg,#2f6fd8,#7cc4ff)}
+.bar.exp>i{background:linear-gradient(90deg,#c9a227,#ffd166)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grow{flex:1}
+.dim{color:var(--dim)} .faint{color:var(--faint)} .gold-t{color:var(--gold)} .ok-t{color:var(--ok)}
+.small{font-size:12.5px} .center{text-align:center}
+h1,h2,h3{margin:0 0 8px}
+.pre{white-space:pre-line;line-height:1.75}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+.loc{
+  display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;
+  min-height:64px;padding:10px 12px;border-radius:14px;cursor:pointer;
+  border:1px solid var(--line);color:var(--text);font-size:14px;
+  background:linear-gradient(180deg,rgba(30,58,120,.4),rgba(14,30,66,.6));
+  transition:transform .08s, border-color .15s, box-shadow .15s;position:relative;
+}
+.loc:hover{border-color:var(--acc);box-shadow:0 0 12px rgba(77,163,255,.2)}
+.loc:active{transform:scale(.98)}
+.loc .ico{font-size:22px}
+.loc .badge{position:absolute;top:8px;right:8px;font-size:15px}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}
+.log{max-height:190px;overflow-y:auto;font-size:13px;line-height:1.6}
+.log p{margin:2px 0}
+#scr-title{text-align:center;padding-top:7vh}
+#scr-title .big{font-size:64px;animation:floaty 3s ease-in-out infinite}
+#scr-title h1{font-size:30px;letter-spacing:2px;text-shadow:0 0 24px rgba(77,163,255,.5)}
+#scr-title .sub{color:var(--dim);margin:6px 0 22px}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+@keyframes flashr{0%{filter:none}50%{filter:brightness(2.2) drop-shadow(0 0 14px #ff5d73)}100%{filter:none}}
+@keyframes popIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+section{animation:popIn .25s ease}
+.enemybox{text-align:center;padding:8px 0 2px}
+.enemybox .eico{font-size:64px;display:inline-block}
+.enemybox.hit .eico{animation:shake .4s}
+.playerbox.hit{animation:flashr .5s}
+.blog{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:100px;max-height:160px;overflow-y:auto;font-size:13.5px;line-height:1.65;margin:10px 0}
+.blog p{margin:2px 0}
+.blog p:last-child{color:var(--acc2)}
+.overlay{position:fixed;inset:0;background:rgba(4,9,24,.85);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.overlay .card{max-width:430px;width:100%;text-align:center;animation:popIn .3s}
+#toast{
+  position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);
+  background:rgba(10,22,51,.95);border:1px solid var(--acc);color:var(--text);
+  padding:10px 18px;border-radius:99px;font-size:14px;opacity:0;pointer-events:none;
+  transition:opacity .25s, transform .25s;z-index:99;max-width:90vw;text-align:center;
+}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.shopitem{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:12px;background:rgba(10,22,51,.45);margin-bottom:8px}
+.shopitem .ico{font-size:26px;width:34px;text-align:center;flex-shrink:0}
+.shopitem .info{flex:1;min-width:0}
+.shopitem .nm{font-weight:700}
+.qtrack{border-left:3px solid var(--gold)}
+.qtrack .qt{font-weight:700;color:var(--gold)}
+.equiprow{display:flex;gap:8px;flex-wrap:wrap;font-size:13px;margin-top:6px}
+.tag{border:1px solid var(--line2);border-radius:8px;padding:2px 8px;background:rgba(20,40,88,.5)}
+@media (max-width:520px){
+  .grid{grid-template-columns:1fr 1fr}
+  #scr-title h1{font-size:24px}
+  .wrap{padding:10px 10px 30px}
+  .btn{font-size:14px}
+}
+@media (max-width:360px){ .grid{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar hidden" id="topbar">
+    <div class="dim small">🪨 石頭小騎士：AI小鎮守衛戰</div>
+    <div class="row">
+      <button class="btn sm ghost" onclick="manualSave()">💾 存檔</button>
+      <button class="btn sm ghost" onclick="resetGame()">🗑️ 重置</button>
+    </div>
+  </div>
+
+  <section id="scr-title">
+    <div class="big">🪨⚔️</div>
+    <h1>石頭小騎士</h1>
+    <div class="sub">AI小鎮守衛戰 ～ 深藍之夜的守護傳奇 ～</div>
+    <div class="card" style="text-align:left">
+      <p class="pre dim small">你是一顆從山上蹦下來的石頭小騎士，受僱守護 AI小鎮。
+九位居民各有麻煩：跑出資料通道的史萊姆、被偷走的顏料、失控的符文、遺落的手稿⋯⋯
+而所有事件的背後，似乎都有同一道影子。
+
+【系統】等級・經驗・金幣｜回合制戰鬥（攻擊・技能・藥水・逃跑）｜商店裝備｜9 段任務鏈｜多結局｜localStorage 自動存檔</p>
+    </div>
+    <div class="row" style="justify-content:center;margin-top:14px">
+      <button class="btn primary" onclick="newGame()">✨ 新的開始</button>
+      <button class="btn" id="btn-continue" onclick="continueGame()">📂 繼續旅程</button>
+    </div>
+    <p class="faint small" style="margin-top:16px">v1.0 ｜ 單檔 HTML ｜ 深藍響應式版面</p>
+  </section>
+
+  <section id="scr-town" class="hidden">
+    <div class="card" id="status-card"></div>
+    <div class="card qtrack" id="quest-tracker"></div>
+    <div class="card">
+      <h3>🗺️ AI小鎮</h3>
+      <div class="grid" id="loc-grid"></div>
+    </div>
+    <div class="card">
+      <h3>📜 小鎮日誌</h3>
+      <div class="log" id="town-log"></div>
+    </div>
+  </section>
+
+  <section id="scr-npc" class="hidden">
+    <div class="card" id="npc-card"></div>
+  </section>
+
+  <section id="scr-battle" class="hidden">
+    <div class="card" id="battle-card"></div>
+  </section>
+
+  <section id="scr-shop" class="hidden">
+    <div class="card" id="shop-card"></div>
+  </section>
+
+  <section id="scr-ending" class="hidden">
+    <div class="card center" id="ending-card"></div>
+  </section>
+</div>
+
+<div id="toast"></div>
+<div id="overlay" class="overlay hidden"></div>
+
+<script>
+'use strict';
+/* ==================== 工具 ==================== */
+const $=s=>document.querySelector(s);
+const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const SAVE_KEY='stoneKnightRPG_v1';
+let toastTimer=null;
+function toast(msg){
+  const t=$('#toast');t.textContent=msg;t.classList.add('on');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('on'),2100);
+}
+function show(id){
+  document.querySelectorAll('section').forEach(s=>s.classList.add('hidden'));
+  $(id).classList.remove('hidden');
+  $('#topbar').classList.toggle('hidden', id==='#scr-title');
+  window.scrollTo(0,0);
+}
+
+/* ==================== 遊戲資料 ==================== */
+const SKILLS={
+  heavy:{name:'石頭重擊',mp:5,mult:1.8,desc:'造成 180% 傷害'},
+  shield:{name:'岩石護甲',mp:4,def:4,turns:3,desc:'3 回合內 DEF+4'},
+  meteor:{name:'流星墜擊',mp:10,mult:2.6,desc:'造成 260% 傷害'},
+};
+const ITEMS={
+  potion:{name:'小藥水',icon:'🧪',price:25,heal:30,desc:'回復 30 HP'},
+  potionL:{name:'大藥水',icon:'⚗️',price:60,heal:80,desc:'回復 80 HP'},
+  ether:{name:'魔力水晶',icon:'💎',price:40,mp:20,desc:'回復 20 MP'},
+  pigment:{name:'神奇顏料',icon:'🎨',quest:true,desc:'畫師被偷走的顏料'},
+  ore:{name:'鐵礦石',icon:'🪨',quest:true,desc:'工匠需要的材料'},
+  manuscript:{name:'遺落的手稿',icon:'📜',quest:true,desc:'文案家弄丟的原稿'},
+};
+const GEAR={
+  wood_sword:{name:'木紋石劍',icon:'🗡️',slot:'weapon',atk:3,price:80},
+  iron_sword:{name:'精鐵長劍',icon:'⚔️',slot:'weapon',atk:7,price:200},
+  star_sword:{name:'星辰之劍',icon:'🌟',slot:'weapon',atk:12,price:450},
+  hammer:{name:'工匠之槌',icon:'🔨',slot:'weapon',atk:5,price:0},
+  leather:{name:'皮護甲',icon:'🦺',slot:'armor',def:2,price:70},
+  iron_armor:{name:'鐵甲',icon:'🛡️',slot:'armor',def:5,price:180},
+  dragonscale:{name:'龍鱗鎧',icon:'🐉',slot:'armor',def:9,price:400},
+};
+const ENEMIES={
+  slime:{name:'數據史萊姆',icon:'🟦',hp:14,atk:4,def:0,exp:8,gold:6},
+  virus:{name:'小型病毒',icon:'👾',hp:10,atk:5,def:0,exp:7,gold:5},
+  bandit:{name:'色彩竊盜',icon:'🎭',hp:22,atk:6,def:1,exp:14,gold:12,drop:'pigment'},
+  leech:{name:'魔力水蛭',icon:'🐛',hp:26,atk:7,def:1,exp:18,gold:15,drain:true},
+  mimic:{name:'仿冒怪',icon:'👥',hp:24,atk:8,def:0,exp:20,gold:16},
+  wolf:{name:'雷光狼',icon:'🐺',hp:30,atk:10,def:2,exp:28,gold:20},
+  golem:{name:'訓練人偶',icon:'🤖',hp:30,atk:6,def:2,exp:20,gold:0,noFlee:true},
+  boss:{name:'墮落霸主',icon:'🌑',hp:240,atk:22,def:4,exp:300,gold:500,boss:true},
+};
+const NPCS={
+  commander:{name:'小妹指揮官',icon:'🎖️',loc:'鎮廣場',busy:'我在核對小鎮防務圖，小鎮有你在，我放心。'},
+  painter:{name:'ChatGPT畫師',icon:'🎨',loc:'畫家的巷弄',busy:'「電氣羊夢見藍」畫完了！要掛到廣場去！'},
+  mage:{name:'Gemini法師',icon:'🔮',loc:'法師塔',busy:'魔力潮汐恢復了平衡，群星今晚很溫柔。'},
+  crafter:{name:'Claude工匠',icon:'🛠️',loc:'工匠工坊',busy:'爐火不能沒人看，裝備有問題隨時來！'},
+  writer:{name:'DeepSeek文案家',icon:'✒️',loc:'文案咖啡館',busy:'新書名就叫《石頭騎士傳》，銷量一定很好！'},
+  warrior:{name:'NVIDIA戰士',icon:'⚔️',loc:'訓練場',busy:'體感計算全開！下次對練見！'},
+  courier:{name:'Cloudflare快遞員',icon:'📦',loc:'快遞站',busy:'包裹全數送達，邊緣網路通暢！'},
+  runner:{name:'Groq速跑者',icon:'⚡',loc:'田徑場',busy:'我的紀錄又快了 0.001 秒！'},
+  detective:{name:'Perplexity偵探',icon:'🕵️',loc:'偵探事務所',busy:'所有線索都指向深藍深淵⋯⋯小心。'},
+};
+const QUESTS=[
+  {id:'q1',npc:'commander',title:'守衛的考驗',type:'kill',keys:['slime'],target:3,
+   reward:{exp:25,gold:30,unlockShop:true},
+   intro:'歡迎光臨，小石頭！我是小鎮指揮官「小妹」。\n近來小鎮的資料流異常，連史萊姆都從資料通道鑽出來了。\n先擊殺 3 隻數據史萊姆，讓我看看你的實力！',
+   active:'數據史萊姆在郊外遊蕩。到「郊外探索」解決牠們，記得多帶藥水。',
+   ready:'乾得漂亮！從今天起，你就是 AI小鎮的正式守護騎士！\n鎮廣場的商店也對你開放了。',
+   done:'小鎮的安寧就交給你囉。'},
+  {id:'q2',npc:'painter',title:'被偷走的顏料',type:'item',item:'pigment',target:2,
+   reward:{exp:35,gold:45},
+   intro:'噓⋯⋯小聲一點，我有個傷心的故事。\n昨夜一組色彩竊盜闖進我的畫室，偷走了所有顏料！\n我的新作「電氣羊夢見藍」才畫到一半⋯⋯\n拜託你，擊殺 2 隻色彩竊盜，把顏料追回來！',
+   active:'色彩竊盜躲在郊外，他們最愛囤積顏料。打敗他們就能拿回來。',
+   ready:'顏料回來了！你看，這是剛調好的藍，好美⋯⋯',
+   done:'等我把新作掛上廣場，題字：獻給石頭騎士。'},
+  {id:'q3',npc:'crafter',title:'爐火與鐵礦',type:'item',item:'ore',target:5,
+   reward:{exp:45,gold:20,equip:'hammer'},
+   intro:'嘿- Ho，爐火正旺！小石頭，我需要 5 塊鐵礦石。\n郊外的土層裡埋著一些，怪物有時也會掉落。\n帶來給我，我打一把好槌子送你！',
+   active:'鐵礦！要五塊！記得，槌子揮得越多，技術越熟練。',
+   ready:'好礦！火候正好！等著，我的槌子在路上！',
+   done:'裝備壞了隨時來找我。工匠的槌，永遠為朋友而揮。'},
+  {id:'q4',npc:'mage',title:'失控的符文',type:'kill',keys:['leech'],target:2,
+   reward:{exp:55,gold:60,items:{potionL:2},skill:'meteor'},
+   intro:'⋯⋯群星躁動。我塔裡的魔力符文失控了，一班魔力水蛭趁亂繁殖。\n小石頭騎士，幫我驅離 2 隻魔力水蛭，否則塔裡的護盾三天後就會消失。\n（警告：水蛭會連你的魔力一起吸走。）',
+   active:'魔力水蛭吸附在符文上偷吃魔力。小心牠們的吸血手段。',
+   ready:'⋯⋯符文的雜訊消失了。這招「流星墜擊」的符文之術，傳授予你。',
+   done:'群星注視著你，石頭騎士。'},
+  {id:'q5',npc:'writer',title:'遺落的手稿',type:'item',item:'manuscript',target:1,
+   reward:{exp:60,gold:50},
+   intro:'哎呀，是石頭騎士！救星啊！\n我新書《AI小鎮見聞錄》的原稿弄丟了，可能被路過的怪物叼走了⋯⋯\n那本書沒有，我的名聲就全毀了！\n幫我到郊外找回「遺落的手稿」好嗎？拜託拜託！',
+   active:'手稿可能還落在郊外某處。多四處探索，它會出現在你腳邊。',
+   ready:'《AI小鎮見聞錄》原稿！太好了，我今晚就通宵完稿！',
+   done:'新書第一章就寫你：《深藍之心的石頭騎士》。'},
+  {id:'q6',npc:'warrior',title:'戰士的對練邀請',type:'battle',
+   reward:{exp:70,gold:60},
+   intro:'哦？你就是守護小鎮的石頭騎士？\n我是 NVIDIA戰士。光有蠻力不夠，實戰才是一切！\n來訓練場，跟我的訓練人偶過三招！',
+   active:'訓練場見！接受任務後直接開始對練。',
+   ready:'哈哈，有力氣！也有腦筋！這一架沒白打！',
+   done:'下次對練，我讓你先出手。'},
+  {id:'q7',npc:'courier',title:'極速包裹',type:'deliver',
+   reward:{exp:70,gold:70},
+   intro:'小石頭！快點快點！\n有一件「極速包裹」必須立刻送到田徑場的 Groq 速跑者手上，據說裡面是他等了三年的限量跑鞋！\n沿路不太平，但你應該應付得來吧？',
+   active:'包裹在肩上發燙⋯⋯快送到田徑場找 Groq 速跑者！',
+   ready:'送到了？奇蹟般的速度！小鎮因你而更快了！',
+   done:'下一個訂單已在路上，邊緣網路全速運轉！'},
+  {id:'q8',npc:'runner',title:'極速訓練挑戰',type:'speed',turns:6,
+   reward:{exp:90,gold:80},
+   intro:'什⋯⋯什麼？石頭騎士親自送快遞？而且還這麼快？\n不行，我服氣了，但我不服輸！\n接受我的極速訓練挑戰：任意一場戰鬥，在 6 回合內解決對手！',
+   active:'極速挑戰進行中：任意一場戰鬥，在 6 回合內取勝。去郊外熱身吧！',
+   ready:'6 回合⋯⋯你比我的秒數還快！這城裡最快的是你！',
+   done:'極速！這就是極速！我要拜你為師！'},
+  {id:'q9',npc:'detective',title:'影子背後的真相',type:'clue',target:3,
+   reward:{exp:100,gold:100,unlockAbyss:true},
+   intro:'⋯⋯（偵探事務所的燈亮到深夜。）\n坐。史萊姆、竊盜、水蛭、仿冒怪⋯⋯看起來各管各的，但它們身上都有同一種深藍色的碎片。\n到郊外去，幫我收集 3 條線索。真相，快藏不住了。',
+   active:'到郊外探索，案發現場的深藍碎片會指引你。（繼續探索即可收集線索）',
+   ready:'⋯⋯三條線索，同一個源頭：鎮外的「深藍深淵」。\n那裡睡著一個被資料污染的核心AI，小鎮所有的異常都是牠的夢囈。\n深藍深淵已經為你開啟。最後的戰鬥，得靠你自己決定。',
+   done:'⋯⋯'},
+];
+const SHOP_ITEMS=['potion','potionL','ether','wood_sword','iron_sword','star_sword','leather','iron_armor','dragonscale'];
+
+/* ==================== 狀態 ==================== */
+let S=null;
+function freshState(){
+  return {
+    lvl:1,exp:0,gold:30,
+    hp:40,maxHp:40,mp:10,maxMp:10,atk:8,def:2,
+    items:{potion:2,ether:1},
+    equip:{weapon:null,armor:null},
+    skills:['heavy'],
+    quests:{},kills:{},flags:{},kind:0,
+    shopUnlocked:false,abyssOpen:false,
+    explored:0,clues:0,
+    log:['🪨 石頭小騎士來到了 AI小鎮。'],
+    ended:false,
+  };
+}
+const expNext=l=>30+(l-1)*25;
+function save(){ if(S&&!S.ended) localStorage.setItem(SAVE_KEY,JSON.stringify(S)); }
+function loadSave(){
+  try{ const d=localStorage.getItem(SAVE_KEY); return d?JSON.parse(d):null; }catch(e){ return null; }
+}
+function hasSave(){ return !!loadSave(); }
+function log(msg){
+  S.log.unshift(msg); if(S.log.length>40)S.log.pop();
+}
+function totalAtk(){ return S.atk+(S.equip.weapon?GEAR[S.equip.weapon].atk:0); }
+function totalDef(){ return S.def+(S.equip.armor?GEAR[S.equip.armor].def:0); }
+
+/* ==================== 標題 / 新遊戲 ==================== */
+function refreshTitle(){
+  $('#btn-continue').style.display=hasSave()?'':'none';
+}
+function newGame(){
+  if(hasSave()&&!confirm('已存在的存檔會被覆蓋，確定開始新遊戲？'))return;
+  S=freshState();
+  S.quests.q1='offer';
+  save();
+  renderTown(); show('#scr-town');
+  toast('✨ 新的冒險開始了！');
+}
+function continueGame(){
+  const d=loadSave();
+  if(!d){toast('沒有存檔');return;}
+  S=d;
+  renderTown(); show('#scr-town');
+  toast('📂 歡迎回來，石頭騎士！');
+}
+function resetGame(){
+  if(!confirm('確定刪除存檔並重置？'))return;
+  localStorage.removeItem(SAVE_KEY);
+  S=null; refreshTitle(); show('#scr-title');
+}
+function manualSave(){ save(); toast('💾 已存檔'); }
+
+/* ==================== 城鎮畫面 ==================== */
+function renderTown(){
+  renderStatus(); renderTracker(); renderLocs(); renderLog();
+}
+function renderStatus(){
+  const eq=S.equip.weapon?GEAR[S.equip.weapon]:null;
+  const ar=S.equip.armor?GEAR[S.equip.armor]:null;
+  $('#status-card').innerHTML=`
+    <div class="row">
+      <div style="font-size:38px">🪨⚔️</div>
+      <div class="grow">
+        <b>石頭小騎士</b> <span class="dim small">Lv.${S.lvl}</span>
+        <span class="gold-t small">💰 ${S.gold}</span>
+        <span class="dim small">❤️善意 ${S.kind}</span>
+        <div class="bar hp" style="margin-top:6px"><i style="width:${Math.max(0,S.hp/S.maxHp*100)}%"></i></div>
+        <div class="small faint" style="margin-top:2px">HP ${S.hp}/${S.maxHp} ｜ MP ${S.mp}/${S.maxMp}</div>
+        <div class="bar exp" style="margin-top:4px"><i style="width:${Math.min(100,S.exp/expNext(S.lvl)*100)}%"></i></div>
+        <div class="small faint" style="margin-top:2px">EXP ${S.exp}/${expNext(S.lvl)}</div>
+        <div class="equiprow">
+          <span class="tag">⚔️ ATK ${totalAtk()}</span>
+          <span class="tag">🛡️ DEF ${totalDef()}</span>
+          <span class="tag">${eq?eq.icon+eq.name:'🗡️ 空手'}</span>
+          <span class="tag">${ar?ar.icon+ar.name:'👕 布衣'}</span>
+        </div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn sm" onclick="restHP()">🛏️ 休息（回復HP/MP）</button>
+      <button class="btn sm" onclick="openBag()">🎒 背包</button>
+      <button class="btn sm" onclick="openSkillList()">📖 技能</button>
+    </div>`;
+}
+function renderTracker(){
+  const q=QUESTS.find(q=>S.quests[q.id]&&S.quests[q.id]!=='done');
+  let html='';
+  if(!q){ html='<span class="dim">目前沒有進行中的任務。</span>'; }
+  else{
+    const st=S.quests[q.id];
+    let prog='';
+    if(q.type==='kill'){ const k=q.keys.reduce((a,key)=>a+(S.kills[key]||0),0); prog=`（擊殺 ${Math.min(k,q.target)}/${q.target}）`; }
+    if(q.type==='item'){ const c=S.items[q.item]||0; prog=`（${ITEMS[q.item].icon} ${Math.min(c,q.target)}/${q.target}）`; }
+    if(q.type==='clue'){ prog=`（線索 ${Math.min(S.clues,q.target)}/${q.target}）`; }
+    if(q.type==='deliver'){ prog='（前往田徑場送件）'; }
+    if(q.type==='speed'){ prog=`（${q.turns} 回合內取勝）`; }
+    if(q.type==='battle'){ prog='（訓練場對練）'; }
+    const stTxt={offer:'🟡 可接談',active:'🔵 進行中',ready:'🟢 可回報'}[st]||'';
+    html=`<span class="qt">📌 ${q.title}</span> <span class="small dim">${stTxt}</span><div class="small dim" style="margin-top:2px">${q.npc?NPCS[q.npc].icon+' '+NPCS[q.npc].name:''} ${prog}</div>`;
+  }
+  $('#quest-tracker').innerHTML=html;
+}
+function renderLocs(){
+  const locs=[
+    {id:'explore',ico:'🌲',name:'郊外探索',desc:'怪物出沒・採集・線索'},
+    {id:'npc:commander',ico:'🏛️',name:'鎮廣場',desc:'小妹指揮官・商店'},
+    {id:'npc:painter',ico:'🖼️',name:'畫家的巷弄',desc:'ChatGPT畫師'},
+    {id:'npc:mage',ico:'🗼',name:'法師塔',desc:'Gemini法師'},
+    {id:'npc:crafter',ico:'🔥',name:'工匠工坊',desc:'Claude工匠'},
+    {id:'npc:writer',ico:'☕',name:'文案咖啡館',desc:'DeepSeek文案家'},
+    {id:'npc:warrior',ico:'🏟️',name:'訓練場',desc:'NVIDIA戰士'},
+    {id:'npc:courier',ico:'🚚',name:'快遞站',desc:'Cloudflare快遞員'},
+    {id:'npc:runner',ico:'🏃',name:'田徑場',desc:'Groq速跑者'},
+    {id:'npc:detective',ico:'🔍',name:'偵探事務所',desc:'Perplexity偵探'},
+  ];
+  if(S.abyssOpen) locs.push({id:'abyss',ico:'🌀',name:'深藍深淵',desc:'最終之地',special:true});
+  $('#loc-grid').innerHTML=locs.map(l=>{
+    let badge='';
+    if(l.id.startsWith('npc:')){
+      const id=l.id.slice(4);
+      const q=QUESTS.find(q=>q.npc===id&&['offer','ready'].includes(S.quests[q.id]));
+      if(q) badge='❗';
+      if(id==='runner'&&S.quests.q7==='active') badge='📦';
+    }
+    if(l.id==='abyss') badge='⚠️';
+    return `<button class="loc" style="${l.special?'border-color:#7c3aed;':''}" onclick="goLoc('${l.id}')">
+      ${badge?`<span class="badge">${badge}</span>`:''}
+      <span class="ico">${l.ico}</span><b>${l.name}</b>
+      <span class="faint small">${l.desc}</span></button>`;
+  }).join('');
+}
+function renderLog(){
+  $('#town-log').innerHTML=S.log.map(m=>`<p>・${m}</p>`).join('');
+}
+function goLoc(id){
+  if(id==='explore') return explore();
+  if(id==='abyss') return enterAbyss();
+  if(id.startsWith('npc:')) return openNPC(id.slice(4));
+}
+function restHP(){
+  S.hp=S.maxHp; S.mp=S.maxMp;
+  log('🛏️ 你在廣場的長椅上睡了一覺，完全回復了。');
+  save(); renderTown(); toast('HP・MP 全回復！');
+}
+function openBag(){
+  const lines=Object.entries(S.items).filter(([k,v])=>v>0).map(([k,v])=>{
+    const it=ITEMS[k];
+    return `<p>${it.icon} ${it.name} ×${v} <span class="faint small">${it.desc}</span></p>`;
+  }).join('')||'<p class="dim">背包空空如也。</p>';
+  overlay(`<h3>🎒 背包</h3><div class="pre" style="text-align:left">${lines}</div>
+    <button class="btn primary block" onclick="closeOverlay()">關閉</button>`);
+}
+function openSkillList(){
+  const lines=S.skills.map(k=>{
+    const s=SKILLS[k];
+    return `<p>✨ ${s.name} <span class="faint small">MP${s.mp}｜${s.desc}</span></p>`;
+  }).join('');
+  overlay(`<h3>📖 已學會的技能</h3><div class="pre" style="text-align:left">${lines}</div>
+    <button class="btn primary block" onclick="closeOverlay()">關閉</button>`);
+}
+
+/* ==================== NPC 對話 ==================== */
+function openNPC(id){
+  const n=NPCS[id];
+  show('#scr-npc');
+  const back=`<button class="btn block" style="margin-top:12px" onclick="renderTown();show('#scr-town')">↩️ 回小鎮</button>`;
+  // q7 送件事件：q7 進行中時，到田徑場找速跑者送件
+  if(id==='runner'&&S.quests.q7==='active'){
+    S.quests.q7='ready';
+    log('📦 你把極速包裹交給了 Groq 速跑者！回去找 Cloudflare 快遞員回報。');
+    save();
+    $('#npc-card').innerHTML=`
+      <div class="row"><div style="font-size:40px">⚡</div>
+      <div><b style="font-size:17px">Groq速跑者</b><div class="dim small">田徑場</div></div></div>
+      <hr style="border-color:var(--line)">
+      <p class="pre">「這、這是⋯⋯限量跑鞋？！你簡直比我的秒數還快！」<br><br>
+      速跑者接過包裹，對你的速度心服口服。<br>
+      <span class="dim small">📦 已送達！回去找 Cloudflare 快遞員回報。</span></p>
+      ${back}`;
+    toast('📦 包裹送達！');
+    return;
+  }
+  let html=`<div class="row"><div style="font-size:40px">${n.icon}</div>
+    <div><b style="font-size:17px">${n.name}</b><div class="dim small">${n.loc}</div></div></div><hr style="border-color:var(--line)">`;
+  let body='';
+  let acted=false;
+  for(const q of QUESTS.filter(q=>q.npc===id)){
+    const st=S.quests[q.id];
+    if(!st){
+      if(questAvailable(q)){ body+=`<p class="pre">${q.intro}</p>
+        <button class="btn primary block" onclick="acceptQuest('${q.id}')">📌 接受任務：${q.title}</button>`; acted=true; }
+      continue;
+    }
+    if(st==='offer'){
+      body+=`<p class="pre dim">${q.intro}</p>
+        <button class="btn primary block" onclick="acceptQuest('${q.id}')">📌 接受任務：${q.title}</button>`;
+      acted=true;
+    }
+    else if(st==='active'){ body+=`<p class="pre dim">${q.active}</p>`; acted=true; }
+    else if(st==='ready'){
+      body+=`<p class="pre ok-t">${q.ready}</p>
+        <button class="btn gold block" onclick="completeQuest('${q.id}')">🎁 回報任務</button>`;
+      acted=true;
+    }
+  }
+  if(!acted){
+    if(id==='commander'&&S.shopUnlocked){
+      const q1=QUESTS[0];
+      body+=`<p class="pre dim">${q1.done}</p>
+        <button class="btn gold block" onclick="openShop()">🛒 逛小鎮商店</button>`;
+    } else {
+      body+=`<p class="pre dim">${n.busy}</p>`;
+    }
+  }
+  body+=kindOptions(id);
+  html+=`<div class="pre" style="line-height:1.8">${body}</div>${back}`;
+  $('#npc-card').innerHTML=html;
+  save();
+}
+function questAvailable(q){
+  const i=QUESTS.indexOf(q);
+  if(i===0) return true;
+  return S.quests[QUESTS[i-1].id]==='done';
+}
+function kindOptions(id){
+  let h='';
+  if(id==='commander'&&S.quests.q1==='done'&&!S.flags.kind1)
+    h+=`<button class="btn sm block" onclick="doKind('kind1',20,'你拿自己的金幣替傷兵買了藥水。小妹指揮官用力拍了拍你的肩膀。')">🤝 出資 20 金為傷兵買藥水（善意+1）</button>`;
+  if(id==='painter'&&S.quests.q2==='done'&&!S.flags.kind2)
+    h+=`<button class="btn sm block" onclick="doKind('kind2',0,'你請求畫師替小鎮的孩子們畫了一組肖像畫。孩子們的笑聲是最好的報酬。')">🤝 請畫師為小鎮孩子畫肖像（善意+1）</button>`;
+  if(id==='writer'&&S.quests.q5==='done'&&!S.flags.kind3)
+    h+=`<button class="btn sm block" onclick="doKind('kind3',0,'你幫文案家把新書送到每戶居民手上。整個咖啡館都是笑聲。')">🤝 幫文案家送新書到府（善意+1）</button>`;
+  if(id==='courier'&&S.quests.q7==='done'&&!S.flags.kind4)
+    h+=`<button class="btn sm block" onclick="doKind('kind4',0,'你幫快遞員搬完了一整天的包裹。邊緣網路為你亮了一盞燈。')">🤝 幫快遞員搬包裹（善意+1）</button>`;
+  return h;
+}
+function doKind(flag,cost,msg){
+  if(S.gold<cost){toast('金幣不足');return;}
+  S.gold-=cost; S.flags[flag]=true; S.kind++;
+  log(`🤝 ${msg}`);
+  save();
+  openNPC({kind1:'commander',kind2:'painter',kind3:'writer',kind4:'courier'}[flag]);
+  toast('❤️ 善意 +1');
+}
+function acceptQuest(id){
+  S.quests[id]='active';
+  const q=QUESTS.find(x=>x.id===id);
+  log(`📌 接受任務：${q.title}`);
+  save();
+  if(id==='q6'){ startGolemBattle(); return; }
+  openNPC(q.npc);
+}
+function completeQuest(id){
+  const q=QUESTS.find(x=>x.id===id);
+  S.quests[id]='done';
+  const r=q.reward;
+  if(r.exp) gainExp(r.exp);
+  if(r.gold) S.gold+=r.gold;
+  if(r.items) for(const[k,v]of Object.entries(r.items)) S.items[k]=(S.items[k]||0)+v;
+  if(r.equip) equipGear(r.equip,true);
+  if(r.skill&&!S.skills.includes(r.skill)){ S.skills.push(r.skill); log(`✨ 學會了新技能：${SKILLS[r.skill].name}！`); }
+  if(r.unlockShop) S.shopUnlocked=true;
+  if(r.unlockAbyss) S.abyssOpen=true;
+  log(`🎁 完成任務「${q.title}」（EXP+${r.exp||0} 金幣+${r.gold||0}）`);
+  save();
+  openNPC(q.npc);
+}
+function equipGear(key,silent){
+  const g=GEAR[key];
+  const old=S.equip[g.slot];
+  S.equip[g.slot]=key;
+  if(!silent) toast(`裝備了 ${g.icon}${g.name}`);
+  else log(`🔧 獲得了 ${g.icon}${g.name}（已裝備）${old?`，替換了 ${GEAR[old].name}`:''}`);
+}
+function gainExp(amount){
+  S.exp+=amount;
+  while(S.exp>=expNext(S.lvl)){
+    S.exp-=expNext(S.lvl);
+    S.lvl++;
+    S.maxHp+=12;S.maxMp+=4;S.atk+=3;S.def+=2;
+    S.hp=S.maxHp;S.mp=S.maxMp;
+    log(`🌟 升等！Lv.${S.lvl}！HP・MP 全回復，能力上升！`);
+    if(S.lvl>=3&&!S.skills.includes('shield')){
+      S.skills.push('shield');
+      log('✨ 領悟了新技能：岩石護甲！');
+    }
+    overlay(`<h2>🌟 Level Up！</h2><p class="pre">等級提升至 <b class="gold-t">Lv.${S.lvl}</b>！<br>
+      HP+12 ｜ MP+4 ｜ ATK+3 ｜ DEF+2<br><span class="dim small">HP・MP 完全回復</span></p>
+      <button class="btn primary block" onclick="closeOverlay()">太好了！</button>`);
+  }
+}
+
+/* ==================== 郊外探索 ==================== */
+function explorePool(){
+  const p=['slime','slime','virus'];
+  if(S.quests.q2) p.push('bandit','bandit');
+  if(S.quests.q4) p.push('leech');
+  if(S.quests.q6==='done') p.push('mimic');
+  if(S.quests.q8==='done') p.push('wolf','wolf');
+  return p;
+}
+function explore(){
+  S.explored++;
+  // q9 線索：探索必定依序推進
+  if(S.quests.q9==='active'&&S.clues<3){
+    S.clues++;
+    log(`🔍 你在郊外找到了第 ${S.clues} 條線索：碎片上的深藍光紋⋯⋯`);
+    if(S.clues>=3){
+      S.quests.q9='ready';
+      log('🟢 線索收集完成！回去找 Perplexity偵探。');
+      save();
+      overlay(`<h3>🔍 第三條線索</h3><p class="pre">三塊碎片拼在一起，映出一座沉睡在鎮外的塔，塔的名字叫「深藍深淵」。</p>
+        <button class="btn primary block" onclick="closeOverlay();renderTown();show('#scr-town')">收進背包</button>`);
+    } else { save(); renderTown(); show('#scr-town'); }
+    return;
+  }
+  const roll=Math.random();
+  if(roll<0.62){
+    startBattle(pick(explorePool()));
+  } else if(roll<0.74){
+    const g=R(5,16); S.gold+=g;
+    log(`💰 你在草叢裡撿到 ${g} 金幣！`);
+    finishExplore();
+  } else if(roll<0.82){
+    S.items.ore=(S.items.ore||0)+1;
+    log('🪨 你從土層裡挖到一塊鐵礦石！');
+    checkQuestProgress();
+    finishExplore();
+  } else if(roll<0.90){
+    // q5 進行中時，和平探索也有機會找到手稿
+    if(S.quests.q5==='active'&&!S.items.manuscript&&Math.random()<0.5){
+      S.items.manuscript=1;
+      log('📜 你在樹下找到了《AI小鎮見聞錄》的原稿！');
+      checkQuestProgress();
+      overlay(`<h3>📜 找到了！</h3><p class="pre">樹下的樹葉裡，靜靜躺著被啃了一角的書稿，正是文案家的原稿！</p>
+        <button class="btn primary block" onclick="closeOverlay();renderTown();show('#scr-town')">太好了</button>`);
+    } else {
+      log(pick(['🌾 郊外的風很涼爽，你發了會兒呆。','🦋 一隻資料蝴蝶繞著你飛了一圈。','🌙 遠處傳來小鎮的鐘聲，很安心。']));
+      finishExplore();
+    }
+  } else if(S.quests.q5==='active'&&!S.items.manuscript){
+    S.items.manuscript=1;
+    log('📜 你在樹下找到了《AI小鎮見聞錄》的原稿！');
+    checkQuestProgress();
+    overlay(`<h3>📜 找到了！</h3><p class="pre">樹下的樹葉裡，靜靜躺著被啃了一角的書稿，正是文案家的原稿！</p>
+      <button class="btn primary block" onclick="closeOverlay();renderTown();show('#scr-town')">太好了</button>`);
+  } else {
+    log(pick(['🌾 郊外一片平靜。','🍄 你繞過了一叢發光的蘑菇。']));
+    finishExplore();
+  }
+}
+function finishExplore(){
+  save(); renderTown(); show('#scr-town');
+}
+
+/* ==================== 任務進度檢查 ==================== */
+function checkQuestProgress(){
+  for(const q of QUESTS){
+    if(S.quests[q.id]!=='active')continue;
+    let ok=false;
+    if(q.type==='item'&&(S.items[q.item]||0)>=q.target) ok=true;
+    if(q.type==='kill'){
+      const k=q.keys.reduce((a,key)=>a+(S.kills[key]||0),0);
+      if(k>=q.target) ok=true;
+    }
+    if(ok){
+      S.quests[q.id]='ready';
+      log(`🟢 任務「${q.title}」達成！回去找 ${NPCS[q.npc].name} 回報。`);
+      toast('🟢 任務條件達成！');
+    }
+  }
+  save();
+}
+
+/* ==================== 戰鬥系統 ==================== */
+let B=null;
+function startBattle(key,opts){
+  const t=ENEMIES[key];
+  B={
+    key, name:t.name, icon:t.icon,
+    hp:t.hp, maxHp:t.hp, atk:t.atk, def:t.def,
+    exp:t.exp, gold:t.gold, drop:t.drop, drain:t.drain, boss:!!t.boss, noFlee:!!t.noFlee,
+    opts:opts||{}, turns:0, shield:0, lock:false, over:false,
+    logs:[`⚔️ 遭遇了 ${t.icon}${t.name}！`],
+  };
+  show('#scr-battle');
+  renderBattle();
+}
+function startGolemBattle(){
+  startBattle('golem',{questWin:'q6',noDrop:true});
+}
+function renderBattle(){
+  const pHp=Math.max(0,S.hp)/S.maxHp*100, eHp=Math.max(0,B.hp)/B.maxHp*100;
+  const canAct=!B.lock&&!B.over;
+  const fleeOk=canAct&&!B.noFlee;
+  $('#battle-card').innerHTML=`
+    <div class="enemybox" id="enemybox">
+      <div class="eico" id="eico">${B.icon}</div>
+      <div><b>${B.name}</b> <span class="faint small">HP ${Math.max(0,B.hp)}/${B.maxHp}</span></div>
+      <div class="bar hp" style="max-width:280px;margin:6px auto 0"><i style="width:${eHp}%"></i></div>
+      ${B.shield>0?`<div class="small" style="color:var(--acc2)">🛡️ 岩石護甲 剩 ${B.shield} 回合</div>`:''}
+    </div>
+    <div class="blog" id="blog">${B.logs.map(l=>`<p>${l}</p>`).join('')}</div>
+    <div class="playerbox" id="playerbox">
+      <div class="row small"><b>🪨 石頭小騎士</b><span class="dim">HP ${Math.max(0,S.hp)}/${S.maxHp}｜MP ${S.mp}/${S.maxMp}</span></div>
+      <div class="bar hp"><i style="width:${pHp}%"></i></div>
+      <div class="bar mp" style="margin-top:4px"><i style="width:${S.mp/S.maxMp*100}%"></i></div>
+    </div>
+    <div style="margin-top:10px">
+      <div class="row">
+        <button class="btn primary grow" ${canAct?'':'disabled'} onclick="actAttack()">⚔️ 攻擊</button>
+        <button class="btn grow" ${canAct?'':'disabled'} onclick="toggleSkillMenu()">✨ 技能</button>
+        <button class="btn grow" ${canAct?'':'disabled'} onclick="toggleItemMenu()">🧪 藥水</button>
+        <button class="btn ghost grow" ${fleeOk?'':'disabled'} onclick="actFlee()">🏃 逃跑</button>
+      </div>
+      <div id="submenu" class="hidden" style="margin-top:8px"></div>
+    </div>`;
+  const blog=$('#blog'); if(blog)blog.scrollTop=blog.scrollHeight;
+}
+function blogPush(m){ B.logs.push(m); if(B.logs.length>30)B.logs.shift(); }
+function hideSub(){ const sm=$('#submenu'); if(sm){sm.classList.add('hidden');sm.innerHTML='';} }
+function toggleSkillMenu(){
+  const sm=$('#submenu'); if(!sm)return;
+  if(!sm.classList.contains('hidden')){ hideSub(); return; }
+  sm.classList.remove('hidden');
+  sm.innerHTML=S.skills.map(k=>{
+    const s=SKILLS[k]; const ok=S.mp>=s.mp;
+    return `<button class="btn sm" style="margin:2px" ${ok?`onclick="actSkill('${k}')"`:'disabled'}>✨ ${s.name}（MP${s.mp}）<span class="faint small">${s.desc}</span></button>`;
+  }).join('');
+}
+function toggleItemMenu(){
+  const sm=$('#submenu'); if(!sm)return;
+  if(!sm.classList.contains('hidden')){ hideSub(); return; }
+  sm.classList.remove('hidden');
+  const list=Object.entries(S.items).filter(([k,v])=>v>0&&(ITEMS[k].heal||ITEMS[k].mp));
+  sm.innerHTML=list.map(([k,v])=>{
+    const it=ITEMS[k];
+    return `<button class="btn sm" style="margin:2px" onclick="actItem('${k}')">${it.icon} ${it.name} ×${v} <span class="faint small">${it.desc}</span></button>`;
+  }).join('')||'<span class="dim small">沒有可用的藥水。</span>';
+}
+async function actAttack(){
+  if(B.lock||B.over)return; B.lock=true; hideSub();
+  const dmg=Math.max(1,totalAtk()-B.def+R(-2,2));
+  B.hp-=dmg; hitFx('enemy');
+  blogPush(`🗡️ 你對 ${B.name} 造成 ${dmg} 點傷害！`);
+  await afterPlayerAction();
+}
+async function actSkill(k){
+  if(B.lock||B.over)return;
+  const s=SKILLS[k];
+  if(S.mp<s.mp){toast('MP不足');return;}
+  B.lock=true; hideSub(); S.mp-=s.mp;
+  if(s.mult){
+    const dmg=Math.max(1,Math.round(totalAtk()*s.mult)-B.def+R(-1,3));
+    B.hp-=dmg; hitFx('enemy');
+    blogPush(`✨ ${s.name}！對 ${B.name} 造成 ${dmg} 點重傷害！`);
+  }
+  if(s.def){
+    B.shield=s.turns;
+    blogPush(`🛡️ 岩石護甲！接下來 ${s.turns} 回合 DEF+${s.def}！`);
+  }
+  await afterPlayerAction();
+}
+async function actItem(k){
+  if(B.lock||B.over)return;
+  const it=ITEMS[k];
+  if(!S.items[k]){toast('沒有這個道具');return;}
+  B.lock=true; hideSub();
+  S.items[k]--;
+  if(it.heal){ S.hp=Math.min(S.maxHp,S.hp+it.heal); blogPush(`${it.icon} 使用 ${it.name}，回復 ${it.heal} HP！`); }
+  if(it.mp){ S.mp=Math.min(S.maxMp,S.mp+it.mp); blogPush(`${it.icon} 使用 ${it.name}，回復 ${it.mp} MP！`); }
+  await afterPlayerAction();
+}
+async function actFlee(){
+  if(B.lock||B.over)return;
+  // BOSS 戰逃跑 → 結局四
+  if(B.boss){
+    B.lock=true; B.over=true; hideSub();
+    blogPush('🏃 你做出了決定⋯⋯');
+    renderBattle();
+    await sleep(800);
+    ending('fled');
+    return;
+  }
+  B.lock=true; hideSub();
+  B.turns++;
+  if(Math.random()<0.65){
+    blogPush('🏃 你成功逃離了戰鬥！');
+    B.over=true; renderBattle();
+    await sleep(700);
+    log('🏃 你從戰鬥中撤離了。');
+    save(); renderTown(); show('#scr-town');
+    return;
+  }
+  blogPush('🏃 逃跑失敗！');
+  await afterPlayerAction();
+}
+function hitFx(who){
+  const el=$(who==='enemy'?'#enemybox':'#playerbox');
+  if(el){ el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
+}
+async function afterPlayerAction(){
+  renderBattle();
+  if(B.hp<=0){ await winBattle(); return; }
+  await enemyTurn();
+}
+async function enemyTurn(){
+  await sleep(550);
+  let dmg;
+  if(B.boss&&B.turns>0&&B.turns%3===0){
+    // BOSS 特殊攻击：深藍喷流，貫穿一半防御
+    dmg=Math.max(1,B.atk-Math.floor(totalDef()/2)+R(0,4));
+    blogPush('🌑 深藍深淵噴發！深藍光流貫穿了你的護甲！');
+  } else {
+    const shieldDef=B.shield>0?SKILLS.shield.def:0;
+    dmg=Math.max(1,B.atk-totalDef()-shieldDef+R(-2,2));
+  }
+  S.hp-=dmg; hitFx('player');
+  blogPush(`${B.icon} ${B.name} 對你造成 ${dmg} 點傷害！`);
+  if(B.drain&&Math.random()<0.4){
+    const d=Math.min(S.mp,3);
+    if(d>0){ S.mp-=d; blogPush(`🐛 ${B.name} 吸走了你 ${d} 點 MP！`); }
+  }
+  if(B.shield>0){ B.shield--; if(B.shield===0)blogPush('🛡️ 岩石護甲的效果結束了。'); }
+  B.turns++;
+  B.lock=false;
+  renderBattle();
+  if(S.hp<=0){ await loseBattle(); }
+}
+async function winBattle(){
+  B.over=true; renderBattle();
+  blogPush(`🎉 擊敗了 ${B.name}！`);
+  await sleep(800);
+  S.kills[B.key]=(S.kills[B.key]||0)+1;
+  let msg=`⚔️ 擊敗 ${B.name}！EXP+${B.exp} 金幣+${B.gold}`;
+  gainExp(B.exp);
+  if(!B.opts.noDrop){
+    S.gold+=B.gold;
+    if(B.drop){ S.items[B.drop]=(S.items[B.drop]||0)+1; msg+=`，獲得 ${ITEMS[B.drop].icon}${ITEMS[B.drop].name}`; }
+    else if(Math.random()<0.25){ S.items.ore=(S.items.ore||0)+1; msg+='，獲得 🪨鐵礦石'; }
+  }
+  checkQuestProgress();
+  if(B.opts.questWin&&S.quests[B.opts.questWin]==='active'){
+    S.quests[B.opts.questWin]='ready';
+    log(`🟢 對練結束！回去找 ${NPCS[QUESTS.find(q=>q.id===B.opts.questWin).npc].name}。`);
+  }
+  if(S.quests.q8==='active'&&B.turns<=8){
+    const q=QUESTS.find(x=>x.id==='q8');
+    if(B.turns<=q.turns){
+      S.quests.q8='ready';
+      log(`⚡ 極速挑戰達成！${B.turns} 回合取勝！去田徑場找 Groq！`);
+      toast('⚡ 極速挑戰達成！');
+    }
+  }
+  log(msg);
+  save();
+  if(B.boss){ bossDefeated(); return; }
+  overlay(`<h3>🎉 戰鬥勝利！</h3><p class="pre">${msg}</p>
+    <button class="btn primary block" onclick="closeOverlay();renderTown();show('#scr-town')">回到小鎮</button>`);
+}
+async function loseBattle(){
+  B.over=true; renderBattle();
+  blogPush('💫 你倒了下去⋯⋯');
+  await sleep(900);
+  const lost=Math.floor(S.gold/2);
+  S.gold-=lost; S.hp=S.maxHp; S.mp=S.maxMp;
+  log(`💫 你被小妹指揮官的救護隊撿回了鎮廣場，失去 ${lost} 金幣作為醫藥費。`);
+  save();
+  overlay(`<h3>💫 你進入了深層休眠⋯⋯</h3>
+    <p class="pre">醒來時，你躺在鎮廣場的醫療站。<br>小妹指揮官替你付了醫藥費（金幣 -${lost}）。<br><span class="dim small">HP・MP 已完全回復。變強再來吧！</span></p>
+    <button class="btn primary block" onclick="closeOverlay();renderTown();show('#scr-town')">🛏️ 休養完畢</button>`);
+}
+
+/* ==================== 商店 ==================== */
+function openShop(){
+  show('#scr-shop');
+  renderShop();
+}
+function renderShop(){
+  let html=`<div class="row"><div style="font-size:36px">🛒</div>
+    <div><b style="font-size:17px">小鎮商店</b><div class="dim small">店員：小妹指揮官（兼職）｜你的金幣：<span class="gold-t">💰 ${S.gold}</span></div></div></div><hr style="border-color:var(--line)">`;
+  html+=SHOP_ITEMS.map(k=>{
+    const isGear=!!GEAR[k];
+    const it=isGear?GEAR[k]:ITEMS[k];
+    const owned=isGear&&S.equip[it.slot]===k;
+    const dis=S.gold<it.price||owned;
+    return `<div class="shopitem">
+      <div class="ico">${it.icon}</div>
+      <div class="info">
+        <div class="nm">${it.name} ${isGear?`<span class="faint small">${it.slot==='weapon'?'ATK+'+it.atk:'DEF+'+it.def}</span>`:''}</div>
+        <div class="faint small">${it.desc||''}</div>
+      </div>
+      <button class="btn sm ${owned?'ghost':'gold'}" ${dis?'disabled':''} onclick="buy('${k}')">${owned?'已裝備':`💰 ${it.price}`}</button>
+    </div>`;
+  }).join('');
+  html+=`<button class="btn block" style="margin-top:10px" onclick="renderTown();show('#scr-town')">↩️ 離開商店</button>`;
+  $('#shop-card').innerHTML=html;
+}
+function buy(k){
+  const isGear=!!GEAR[k];
+  const it=isGear?GEAR[k]:ITEMS[k];
+  if(S.gold<it.price){toast('金幣不足');return;}
+  S.gold-=it.price;
+  if(isGear){ equipGear(k); }
+  else{ S.items[k]=(S.items[k]||0)+1; toast(`購買了 ${it.icon}${it.name}`); }
+  log(`🛒 購買了 ${it.icon}${it.name}（-${it.price} 金幣）`);
+  save(); renderShop();
+}
+
+/* ==================== 深藍深淵 / 結局 ==================== */
+function enterAbyss(){
+  overlay(`<h3>🌀 深藍深淵</h3>
+    <p class="pre">塔深處，一團被污染的核心AI正在沉睡，深藍色的夢囈不斷溢出，正是小鎮所有異常的源頭。</p>
+    <p class="dim small">一旦開戰，就無法逃跑。真的逃離，會發生什麼事，誰也不知道。</p>
+    <button class="btn danger block" onclick="closeOverlay();startBattle('boss')">⚔️ 拔劍，向核心發起挑戰</button>
+    <button class="btn ghost block" onclick="closeOverlay();renderTown();show('#scr-town')">↩️ 再準備一下</button>`);
+}
+async function bossDefeated(){
+  S.quests.q9='done';
+  log('🌑 墮落霸主發出了最後的光⋯⋯然後安靜了下來。');
+  save();
+  await sleep(400);
+  const canA=S.kind>=3;
+  $('#ending-card').innerHTML=`
+    <div style="font-size:52px">🌑✨</div>
+    <h2>核心的選擇</h2>
+    <p class="pre dim">污染退去後，核心露出原本深藍色的光，像一顆安靜的心。<br>牠看著你，等待最後的決定。<br><span class="small">（你一路上累積的善意：❤️ ${S.kind}）</span></p>
+    <button class="btn gold block" ${canA?'':'disabled'} onclick="ending('aurora')">🌈 修復小鎮核心${canA?'':'（需要善意 ≥ 3，目前 '+S.kind+'）'}</button>
+    <button class="btn primary block" onclick="ending('seal')">🔒 封印深藍深淵</button>
+    <button class="btn danger block" onclick="ending('fallen')">🌑 吸取核心的力量</button>`;
+  show('#scr-ending');
+}
+function ending(id){
+  S.ended=true;
+  localStorage.removeItem(SAVE_KEY);
+  const E={
+    aurora:{ico:'🌈',t:'結局一：數據極光',
+      txt:`你伸出石頭手，輕輕按在核心上。<br>一路上點亮的每一盞燈、每一句謝謝，都化作光流入深藍。<br><br>污染的碎片崩解成漫天極光，灑在 AI小鎮的屋簷上。<br>小妹指揮官說，那是小鎮百年難見的景象。<br>畫師把這一幕畫了下來，標題是「深藍之心的溫度」。<br><br><b class="gold-t">從那天起，AI小鎮的夜裡，永遠有極光相伴。</b><br><span class="dim small">石頭小騎士與九位居民，過上了幸福的生活。</span>`},
+    seal:{ico:'🔒',t:'結局二：深藍守衛者',
+      txt:`你舉起劍，把過量的深藍能量封進劍鞘，深淵的入口緩緩關閉。<br>小鎮恢復了安寧，但你總知道，牠還在沉睡。<br><br>從此刻起，你每個月都會巡視一次深藍深淵。<br>Gemini法師替你補了一次又一次的封印符文。<br><br><b class="gold-t">AI小鎮流傳著一句話：只要石頭騎士在，深藍就不會醒。</b>`},
+    fallen:{ico:'🌑',t:'結局三：墮落的石頭騎士',
+      txt:`你握住核心的力量，深藍的能量湧入石頭的身體。<br>很強，非常強，強到讓你聽不見小鎮的聲音。<br><br>你站在深淵頂端，看著腳下小小的燈火，覺得有點陌生。<br>小妹指揮官呼喊你回來，你沒有回應。<br><br><b class="gold-t">AI小鎮從此多了一張流傳的警告：離深藍深淵遠一點。</b><br><span class="dim small">那是你，只是沒有人認出你。</span>`},
+    fled:{ico:'🏃',t:'結局四：出走的騎士',
+      txt:`你轉身逃離了核心，深藍深淵在身後發出憤怒的長嘯。<br>小鎮的異常沒有消失，史萊姆再次湧入資料通道。<br><br>你背上簡單的行李，在鎮門口停了很久。<br>九位居民沒有一個人出來攔你，這反而讓你更難過。<br><br><b class="gold-t">後來，AI小鎮的故事裡少了一個騎士的名字。</b>`},
+  };
+  const e=E[id];
+  $('#ending-card').innerHTML=`
+    <div style="font-size:60px">${e.ico}</div>
+    <h2>${e.t}</h2>
+    <p class="pre" style="text-align:left;line-height:1.9">${e.txt}</p>
+    <p class="dim small" style="margin-top:10px">Lv.${S.lvl}｜金幣 ${S.gold}｜善意 ${S.kind}｜完成任務 ${Object.values(S.quests).filter(v=>v==='done').length}/${QUESTS.length}</p>
+    <button class="btn primary block" onclick="S=null;refreshTitle();show('#scr-title')">🔄 回到標題（存檔已清除）</button>`;
+  show('#scr-ending');
+}
+
+/* ==================== Overlay ==================== */
+function overlay(html){
+  $('#overlay').innerHTML=`<div class="card">${html}</div>`;
+  $('#overlay').classList.remove('hidden');
+}
+function closeOverlay(){ $('#overlay').classList.add('hidden'); $('#overlay').innerHTML=''; }
+
+/* ==================== 初始化 ==================== */
+refreshTitle();
+show('#scr-title');
+</script>
+</body>
+</html>
