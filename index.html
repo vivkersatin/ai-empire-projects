@@ -126,6 +126,10 @@ a{color:inherit;text-decoration:none}
 }
 #clearBtn:hover{background:rgba(96,165,250,.25);color:#fff}
 #clearBtn.show{display:grid}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+.chip{min-height:44px;padding:10px 18px;border-radius:999px;border:1px solid var(--line);background:var(--bg-card);color:var(--text-dim);font-size:14px;font-family:var(--font);cursor:pointer}
+.chip[aria-pressed="true"]{color:#04101f;background:var(--cyan);border-color:var(--cyan);font-weight:700}
+.new-badge{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:#fbbf24;color:#231a00;font-size:11px;font-weight:800;letter-spacing:.06em;vertical-align:2px}
 .result-hint{
   text-align:center;margin-top:12px;font-family:var(--mono);font-size:12.5px;
   color:var(--text-faint);min-height:20px;
@@ -239,7 +243,7 @@ footer b{color:var(--text-dim);font-weight:600}
     <p class="lead">這裡集結了由各大 AI 模型打造的小型網頁專案。從生產力工具到互動創意應用，每一件作品都是人類與 AI 協作的結晶。</p>
     <div class="stats">
       <div><b><span id="statCount">6</span></b>專案總數</div>
-      <div><b>11</b>協作模型</div>
+      <div><b><span id="statModels">11</span></b>協作模型</div>
       <div><b>100%</b>開源精神</div>
     </div>
   </section>
@@ -254,13 +258,21 @@ footer b{color:var(--text-dim);font-weight:600}
              placeholder="搜尋專案、模型或關鍵字，例如：番茄、Claude…">
       <button id="clearBtn" type="button" aria-label="清除搜尋">✕</button>
     </div>
-    <p class="result-hint" id="hint">目前顯示全部 <b>6</b> 個專案</p>
+    <div class="chips" id="chips" role="group" aria-label="分類篩選">
+      <button class="chip" type="button" data-cat="全部" aria-pressed="true">全部</button>
+      <button class="chip" type="button" data-cat="工具" aria-pressed="false">工具</button>
+      <button class="chip" type="button" data-cat="遊戲" aria-pressed="false">遊戲</button>
+      <button class="chip" type="button" data-cat="API" aria-pressed="false">API</button>
+      <button class="chip" type="button" data-cat="學習" aria-pressed="false">學習</button>
+      <button class="chip" type="button" data-cat="創意" aria-pressed="false">創意</button>
+    </div>
+    <p class="result-hint" id="hint">目前顯示全部 <b>18</b> 個專案</p>
   </section>
 
   <!-- ===== 專案卡片牆 ===== -->
   <section class="grid" id="grid">
 
-    <article class="card" data-keywords="tomato pomodoro 番茄鐘 計時 claude 生產力">
+    <article class="card" data-keywords="tomato pomodoro 番茄鐘 計時 claude 生產力" data-cat="工具">
       <span class="idx">PRJ-01</span>
       <h3><a href="/projects/pomodoro/">番茄鐘</a></h3>
       <div class="meta">
@@ -271,7 +283,7 @@ footer b{color:var(--text-dim);font-weight:600}
       <a class="open" href="/projects/pomodoro/">開啟專案 <span class="arrow">→</span></a>
     </article>
 
-    <article class="card" data-keywords="weather 天氣 預報 cloudflare worker 邊緣函數">
+    <article class="card" data-keywords="weather 天氣 預報 cloudflare worker 邊緣函數" data-cat="工具">
       <span class="idx">PRJ-02</span>
       <h3><a href="/projects/weather/">天氣小站</a></h3>
       <div class="meta">
@@ -282,7 +294,7 @@ footer b{color:var(--text-dim);font-weight:600}
       <a class="open" href="/projects/weather/">開啟專案 <span class="arrow">→</span></a>
     </article>
 
-    <article class="card" data-keywords="exchange currency 匯率 換算 貨幣 gemini">
+    <article class="card" data-keywords="exchange currency 匯率 換算 貨幣 gemini" data-cat="工具">
       <span class="idx">PRJ-03</span>
       <h3><a href="/projects/exchange/">匯率換算</a></h3>
       <div class="meta">
@@ -293,7 +305,7 @@ footer b{color:var(--text-dim);font-weight:600}
       <a class="open" href="/projects/exchange/">開啟專案 <span class="arrow">→</span></a>
     </article>
 
-    <article class="card" data-keywords="typing test 打字 測速 wpm cpm deepseek">
+    <article class="card" data-keywords="typing test 打字 測速 wpm cpm deepseek" data-cat="學習">
       <span class="idx">PRJ-04</span>
       <h3><a href="/projects/typing/">打字測速</a></h3>
       <div class="meta">
@@ -304,7 +316,7 @@ footer b{color:var(--text-dim);font-weight:600}
       <a class="open" href="/projects/typing/">開啟專案 <span class="arrow">→</span></a>
     </article>
 
-    <article class="card" data-keywords="pixel art canvas 像素 畫板 繪圖 chatgpt openai">
+    <article class="card" data-keywords="pixel art canvas 像素 畫板 繪圖 chatgpt openai" data-cat="創意">
       <span class="idx">PRJ-05</span>
       <h3><a href="/projects/pixel-art/">像素畫板</a></h3>
       <div class="meta">
@@ -315,7 +327,7 @@ footer b{color:var(--text-dim);font-weight:600}
       <a class="open" href="/projects/pixel-art/">開啟專案 <span class="arrow">→</span></a>
     </article>
 
-    <article class="card" data-keywords="password strength 密碼 強度 檢測 安全 nvidia">
+    <article class="card" data-keywords="password strength 密碼 強度 檢測 安全 nvidia" data-cat="工具">
       <span class="idx">PRJ-06</span>
       <h3><a href="/projects/password-checker/">密碼強度檢測</a></h3>
       <div class="meta">
@@ -326,8 +338,8 @@ footer b{color:var(--text-dim);font-weight:600}
       <a class="open" href="/projects/password-checker/">開啟專案 <span class="arrow">→</span></a>
     </article>
 
-    <article class="card" data-keywords="rpg 文字遊戲 石頭小騎士 小鎮 冒險 jcode">
-      <span class="idx">07</span>
+    <article class="card" data-keywords="rpg 文字遊戲 石頭小騎士 小鎮 冒險 jcode" data-cat="遊戲">
+      <span class="idx">PRJ-07</span>
       <h3><a href="/projects/rpg/">石頭小騎士：AI 小鎮守衛戰</a></h3>
       <div class="meta">
         <span class="tag model">jcode</span>
@@ -337,8 +349,8 @@ footer b{color:var(--text-dim);font-weight:600}
       <a class="open" href="/projects/rpg/">開啟專案 <span class="arrow">→</span></a>
     </article>
 
-    <article class="card" data-keywords="api 試玩場 免費 public-apis antigravity">
-      <span class="idx">08</span>
+    <article class="card" data-keywords="api 試玩場 免費 public-apis antigravity" data-cat="API">
+      <span class="idx">PRJ-08</span>
       <h3><a href="https://apis.vivkersatin.dpdns.org">免費 API 試玩場</a></h3>
       <div class="meta">
         <span class="tag model">Antigravity</span>
@@ -348,8 +360,8 @@ footer b{color:var(--text-dim);font-weight:600}
       <a class="open" href="https://apis.vivkersatin.dpdns.org">開啟專案 <span class="arrow">→</span></a>
     </article>
 
-    <article class="card" data-keywords="api client postman everything puter 專業">
-      <span class="idx">09</span>
+    <article class="card" data-keywords="api client postman everything puter 專業" data-cat="API">
+      <span class="idx">PRJ-09</span>
       <h3><a href="https://everything-api-client.vivkersatin.workers.dev">專業 API Client</a></h3>
       <div class="meta">
         <span class="tag model">HeyPuter/everything</span>
@@ -359,8 +371,8 @@ footer b{color:var(--text-dim);font-weight:600}
       <a class="open" href="https://everything-api-client.vivkersatin.workers.dev">開啟專案 <span class="arrow">→</span></a>
     </article>
 
-    <article class="card" data-keywords="color palette 色票 配色 hex chatgpt">
-      <span class="idx">10</span>
+    <article class="card" data-keywords="color palette 色票 配色 hex chatgpt" data-cat="創意" data-added="2026-12-28">
+      <span class="idx">PRJ-10</span>
       <h3><a href="/projects/color-palette/">色票產生器</a></h3>
       <div class="meta">
         <span class="tag model">ChatGPT</span>
@@ -370,8 +382,8 @@ footer b{color:var(--text-dim);font-weight:600}
       <a class="open" href="/projects/color-palette/">開啟專案 <span class="arrow">→</span></a>
     </article>
 
-    <article class="card" data-keywords="bmi 健康 體重 身高 gemini">
-      <span class="idx">11</span>
+    <article class="card" data-keywords="bmi 健康 體重 身高 gemini" data-cat="工具" data-added="2026-12-28">
+      <span class="idx">PRJ-11</span>
       <h3><a href="/projects/bmi/">BMI 計算機</a></h3>
       <div class="meta">
         <span class="tag model">Gemini</span>
@@ -381,8 +393,8 @@ footer b{color:var(--text-dim);font-weight:600}
       <a class="open" href="/projects/bmi/">開啟專案 <span class="arrow">→</span></a>
     </article>
 
-    <article class="card" data-keywords="todo 待辦 清單 claude localstorage">
-      <span class="idx">12</span>
+    <article class="card" data-keywords="todo 待辦 清單 claude localstorage" data-cat="工具" data-added="2026-12-28">
+      <span class="idx">PRJ-12</span>
       <h3><a href="/projects/todo/">待辦清單</a></h3>
       <div class="meta">
         <span class="tag model">Claude</span>
@@ -392,8 +404,8 @@ footer b{color:var(--text-dim);font-weight:600}
       <a class="open" href="/projects/todo/">開啟專案 <span class="arrow">→</span></a>
     </article>
 
-    <article class="card" data-keywords="memory game 記憶 翻牌 配對 deepseek">
-      <span class="idx">13</span>
+    <article class="card" data-keywords="memory game 記憶 翻牌 配對 deepseek" data-cat="遊戲" data-added="2026-12-28">
+      <span class="idx">PRJ-13</span>
       <h3><a href="/projects/memory-game/">記憶翻牌</a></h3>
       <div class="meta">
         <span class="tag model">DeepSeek</span>
@@ -403,8 +415,8 @@ footer b{color:var(--text-dim);font-weight:600}
       <a class="open" href="/projects/memory-game/">開啟專案 <span class="arrow">→</span></a>
     </article>
 
-    <article class="card" data-keywords="world clock 世界時鐘 時差 nvidia qwen">
-      <span class="idx">14</span>
+    <article class="card" data-keywords="world clock 世界時鐘 時差 nvidia qwen" data-cat="工具" data-added="2026-12-28">
+      <span class="idx">PRJ-14</span>
       <h3><a href="/projects/world-clock/">世界時鐘</a></h3>
       <div class="meta">
         <span class="tag model">NVIDIA Qwen</span>
@@ -414,8 +426,8 @@ footer b{color:var(--text-dim);font-weight:600}
       <a class="open" href="/projects/world-clock/">開啟專案 <span class="arrow">→</span></a>
     </article>
 
-    <article class="card" data-keywords="quote 鼓勵 名言 cloudflare workers ai">
-      <span class="idx">15</span>
+    <article class="card" data-keywords="quote 鼓勵 名言 cloudflare workers ai" data-cat="學習" data-added="2026-12-28">
+      <span class="idx">PRJ-15</span>
       <h3><a href="/projects/daily-quote/">每日鼓勵</a></h3>
       <div class="meta">
         <span class="tag model">Cloudflare</span>
@@ -425,8 +437,8 @@ footer b{color:var(--text-dim);font-weight:600}
       <a class="open" href="/projects/daily-quote/">開啟專案 <span class="arrow">→</span></a>
     </article>
 
-    <article class="card" data-keywords="guess number 猜數字 groq">
-      <span class="idx">16</span>
+    <article class="card" data-keywords="guess number 猜數字 groq" data-cat="遊戲" data-added="2026-12-28">
+      <span class="idx">PRJ-16</span>
       <h3><a href="/projects/guess-number/">猜數字</a></h3>
       <div class="meta">
         <span class="tag model">Groq</span>
@@ -436,8 +448,8 @@ footer b{color:var(--text-dim);font-weight:600}
       <a class="open" href="/projects/guess-number/">開啟專案 <span class="arrow">→</span></a>
     </article>
 
-    <article class="card" data-keywords="morse 摩斯 電碼 翻譯 antigravity">
-      <span class="idx">17</span>
+    <article class="card" data-keywords="morse 摩斯 電碼 翻譯 antigravity" data-cat="工具" data-added="2026-12-28">
+      <span class="idx">PRJ-17</span>
       <h3><a href="/projects/morse/">摩斯電碼翻譯器</a></h3>
       <div class="meta">
         <span class="tag model">Antigravity</span>
@@ -447,8 +459,8 @@ footer b{color:var(--text-dim);font-weight:600}
       <a class="open" href="/projects/morse/">開啟專案 <span class="arrow">→</span></a>
     </article>
 
-    <article class="card" data-keywords="snake 貪食蛇 遊戲 jcode nvidia">
-      <span class="idx">18</span>
+    <article class="card" data-keywords="snake 貪食蛇 遊戲 jcode nvidia" data-cat="遊戲" data-added="2026-12-28">
+      <span class="idx">PRJ-18</span>
       <h3><a href="/projects/snake/">貪食蛇</a></h3>
       <div class="meta">
         <span class="tag model">jcode</span>
@@ -494,6 +506,18 @@ footer b{color:var(--text-dim);font-weight:600}
   var statCount = document.getElementById('statCount');
   var total = cards.length;
   statCount.textContent = total;
+  var models = {};
+  cards.forEach(function(card){
+    var t = card.querySelector('.tag.model');
+    if (t) models[t.textContent.trim()] = 1;
+    var added = card.getAttribute('data-added');
+    if (added && (Date.now() - new Date(added + 'T00:00:00+08:00').getTime()) < 7*24*3600*1000) {
+      var b = document.createElement('span'); b.className = 'new-badge'; b.textContent = 'NEW';
+      var h = card.querySelector('h3'); if (h) h.appendChild(b);
+    }
+  });
+  document.getElementById('statModels').textContent = Object.keys(models).length;
+  var activeCat = '全部';
 
   function normalize(s){
     return (s || '').toLowerCase().trim();
@@ -507,7 +531,7 @@ footer b{color:var(--text-dim);font-weight:600}
         card.getAttribute('data-keywords') + ' ' +
         card.textContent
       );
-      var hit = !q || haystack.indexOf(q) !== -1;
+      var hit = (!q || haystack.indexOf(q) !== -1) && (activeCat === '全部' || card.getAttribute('data-cat') === activeCat);
       card.classList.toggle('hidden', !hit);
       if (hit) shown++;
     });
@@ -525,6 +549,13 @@ footer b{color:var(--text-dim);font-weight:600}
   }
 
   input.addEventListener('input', filter);
+  document.querySelectorAll('#chips .chip').forEach(function(chip){
+    chip.addEventListener('click', function(){
+      activeCat = chip.getAttribute('data-cat');
+      document.querySelectorAll('#chips .chip').forEach(function(c){ c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
+      filter();
+    });
+  });
   clearBtn.addEventListener('click', function(){
     input.value = '';
     filter();
@@ -538,6 +569,7 @@ footer b{color:var(--text-dim);font-weight:600}
       input.select();
     }
   });
+  filter();
 })();
 </script>
 
