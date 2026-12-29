@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>冷笑話產生器</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:28px 16px;font-family:"Microsoft JhengHei",system-ui,sans-serif;background:radial-gradient(ellipse at 50% 0%,rgba(24,91,160,.25),transparent 55%),#050b1d;color:#e6f3ff}
+.wrap{max-width:640px;margin:auto;text-align:center}h1{color:#22d3ee;letter-spacing:3px}
+.sub{color:#8296b5;font-size:14px}.card{background:linear-gradient(145deg,#101f3b,#081327);border:1px solid rgba(34,211,238,.25);border-radius:18px;padding:32px 24px;margin:24px 0;min-height:190px;display:flex;flex-direction:column;justify-content:center;gap:18px}
+.q{font-size:22px;font-weight:700;line-height:1.6}.a{font-size:19px;color:#22d3ee;min-height:30px;line-height:1.6}
+button{min-height:52px;padding:14px 28px;border:0;border-radius:12px;background:linear-gradient(110deg,#087da8,#1689ed);color:#fff;font-size:17px;font-weight:700;cursor:pointer;margin:4px}
+button.ghost{background:transparent;border:1px solid #22d3ee;color:#22d3ee}
+.count{color:#8296b5;font-size:13px;margin-top:14px}
+</style></head><body><div class="wrap">
+<h1>🥶 冷笑話產生器</h1><p class="sub">笑話由 Cloudflare Workers AI 產生，外殼由小妹整合</p>
+<div class="card"><div class="q" id="q">準備好冷了嗎？</div><div class="a" id="a"></div></div>
+<button id="reveal" class="ghost">看答案</button><button id="next">下一則 →</button>
+<div class="count" id="count"></div></div>
+<script>
+const jokes=[
+["為什麼電腦工程師喜歡在雨天上班？","因為他們認為雨天能讓他們的電腦更快。"],
+["為什麼程序員不去吃冰淇淋？","因為他們害怕冰淇淋變成 bug。"],
+["為什麼黑客經常穿著黑衣服？","因為他們想在網路上找暗黑的遊戲。"],
+["為什麼計算機總是說「不」？","因為它們只能說「yes」或「no」。"]
+];
+let order=[],idx=0;
+function shuffle(){order=jokes.map((_,i)=>i).sort(()=>Math.random()-.5);idx=0;show()}
+function show(){const j=jokes[order[idx]];document.getElementById('q').textContent=j[0];document.getElementById('a').textContent='';
+document.getElementById('count').textContent='第 '+(idx+1)+' / '+jokes.length+' 則';document.getElementById('reveal').disabled=false}
+document.getElementById('reveal').onclick=()=>{document.getElementById('a').textContent='答：'+jokes[order[idx]][1]};
+document.getElementById('next').onclick=()=>{idx++;if(idx>=jokes.length)shuffle();else show()};
+shuffle();
+</script></body></html>

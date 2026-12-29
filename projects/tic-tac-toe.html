@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>井字棋大戰 · 深藍科技風</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif}
+body{min-height:100vh;background:radial-gradient(circle at 20% 30%,#0b1a2e,#030712);display:flex;align-items:center;justify-content:center;padding:1rem}
+.game-container{background:rgba(5,15,35,.75);border:1px solid #1e4b6e;border-radius:2.5rem;padding:2rem 1.8rem;max-width:600px;width:100%}
+.header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:1.8rem;flex-wrap:wrap;gap:.5rem}
+.title{color:#a0e7ff;text-shadow:0 0 8px #00e0ff;font-weight:600;letter-spacing:2px;font-size:1.8rem}.title span{color:#fff}
+.scoreboard{display:flex;gap:1.2rem;background:#051a2a;border-radius:50px;padding:.5rem 1.2rem;border:1px solid #0c3c55}
+.score-item{display:flex;align-items:center;gap:.5rem;font-weight:600}.score-item .label{color:#7ab8d9;font-size:.9rem}
+.score-item .value{color:#fff;background:#0a2a3f;padding:.15rem .7rem;border-radius:30px;border:1px solid #1d7a9e;min-width:2.5rem;text-align:center}
+.difficulty-panel{display:flex;justify-content:center;gap:.8rem;margin:1.5rem 0 1.2rem;flex-wrap:wrap}
+.difficulty-btn{background:#0b1f2e;border:1px solid #13637d;color:#a0d0e8;padding:.6rem 1.4rem;border-radius:40px;font-weight:600;cursor:pointer;min-height:44px}
+.difficulty-btn.active{background:#0d4b62;border-color:#00e0ff;color:#fff;box-shadow:0 0 18px #00aaff}
+.board{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem;aspect-ratio:1/1;width:100%;margin:1.5rem 0}
+.cell{background:#061e2b;border-radius:1.2rem;display:flex;align-items:center;justify-content:center;font-size:3.8rem;font-weight:700;color:#b0f0ff;border:1px solid #0f5b7a;cursor:pointer;aspect-ratio:1/1;user-select:none}
+.cell:active{transform:scale(.96)}.cell.filled{cursor:default}
+.cell.win-highlight{background:#0f5e8c;border-color:#00e0ff;color:#fff;box-shadow:0 0 30px #00aaff}
+.cell[data-mark="O"]{color:#7ae9ff}.cell[data-mark="X"]{color:#ffb86b}
+.status-area{display:flex;justify-content:space-between;align-items:center;margin:.8rem 0 1.4rem;flex-wrap:wrap;gap:1rem}
+.turn-indicator{background:#03202e;padding:.5rem 1.3rem;border-radius:40px;border:1px solid #0c6b8f;color:#b0e0ff;font-weight:600}
+.turn-indicator strong{color:#00e0ff}
+.restart-btn{background:#0f3348;border-radius:40px;padding:.6rem 2rem;font-weight:600;color:#d0f0ff;border:1px solid #1488aa;cursor:pointer;min-height:44px}
+@media(max-width:500px){.game-container{padding:1.5rem 1.2rem}.title{font-size:1.5rem}.cell{font-size:2.8rem}.status-area{flex-direction:column;align-items:stretch}.turn-indicator{text-align:center}}
+</style></head><body>
+<div class="game-container">
+<div class="header"><div class="title">井字棋<span>大戰</span></div>
+<div class="scoreboard">
+<div class="score-item"><span class="label">O 玩家</span><span class="value" id="score-o">0</span></div>
+<div class="score-item"><span class="label">X 電腦</span><span class="value" id="score-x">0</span></div>
+<div class="score-item"><span class="label">平手</span><span class="value" id="score-draw">0</span></div>
+</div></div>
+<div class="difficulty-panel"><button class="difficulty-btn" data-diff="easy">簡單</button><button class="difficulty-btn active" data-diff="medium">普通</button><button class="difficulty-btn" data-diff="hard">困難</button></div>
+<div class="board" id="board"></div>
+<div class="status-area"><div class="turn-indicator" id="turnIndicator">輪到 <strong>O</strong> (玩家)</div><button class="restart-btn" id="restartBtn">重新開始</button></div>
+</div>
+<script>
+(function(){
+const boardElement=document.getElementById('board'),turnIndicator=document.getElementById('turnIndicator'),restartBtn=document.getElementById('restartBtn');
+const scoreO=document.getElementById('score-o'),scoreX=document.getElementById('score-x'),scoreDraw=document.getElementById('score-draw');
+let currentDifficulty='medium',scores={O:0,X:0,draw:0},boardState=Array(9).fill(''),gameOver=false,currentPlayer='O',computerThinking=false,winLine=[],cells=[];
+function createBoardUI(){boardElement.innerHTML='';cells=[];for(let i=0;i<9;i++){const c=document.createElement('div');c.classList.add('cell');c.dataset.index=i;c.dataset.mark='';c.addEventListener('click',()=>handleCellClick(i));boardElement.appendChild(c);cells.push(c)}}
+function updateBoardUI(){for(let i=0;i<9;i++){cells[i].textContent=boardState[i];cells[i].dataset.mark=boardState[i];cells[i].classList.toggle('filled',boardState[i]!=='')}
+cells.forEach(c=>c.classList.remove('win-highlight'));winLine.forEach(idx=>cells[idx]&&cells[idx].classList.add('win-highlight'))}
+function updateScoreUI(){scoreO.textContent=scores.O;scoreX.textContent=scores.X;scoreDraw.textContent=scores.draw}
+function updateTurnIndicator(){if(gameOver){turnIndicator.innerHTML=winLine.length?(boardState[winLine[0]]==='O'?'🎉 玩家 <strong>O</strong> 獲勝！':'💻 電腦 <strong>X</strong> 獲勝！'):'🤝 平手！';return}
+turnIndicator.innerHTML=currentPlayer==='O'?'輪到 <strong>O</strong> (玩家)':'輪到 <strong>X</strong> (電腦)'}
+function checkWinner(state){const p=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+for(const[a,b,c]of p)if(state[a]&&state[a]===state[b]&&state[a]===state[c])return{winner:state[a],line:[a,b,c]};return{winner:null,line:[]}}
+function evaluateGameEnd(){const{winner,line}=checkWinner(boardState);
+if(winner){gameOver=true;winLine=line;scores[winner]++;updateScoreUI();updateBoardUI();updateTurnIndicator();return true}
+if(boardState.every(c=>c!=='')){gameOver=true;winLine=[];scores.draw++;updateScoreUI();updateBoardUI();updateTurnIndicator();return true}return false}
+function resetGame(){boardState=Array(9).fill('');gameOver=false;winLine=[];currentPlayer='O';computerThinking=false;updateBoardUI();updateTurnIndicator()}
+function handleCellClick(i){if(gameOver||currentPlayer!=='O'||boardState[i]!==''||computerThinking)return;makeMove(i,'O')}
+function makeMove(i,player){if(boardState[i]!==''||gameOver)return false;boardState[i]=player;updateBoardUI();
+if(evaluateGameEnd())return true;currentPlayer=player==='O'?'X':'O';updateTurnIndicator();
+if(currentPlayer==='X'&&!gameOver){computerThinking=true;setTimeout(()=>{if(!gameOver&&currentPlayer==='X')computerMove();computerThinking=false},150)}return true}
+function computerMove(){if(gameOver||currentPlayer!=='X')return;
+const empty=boardState.map((c,i)=>c===''?i:-1).filter(i=>i>=0);if(!empty.length)return;let chosen=-1;
+if(currentDifficulty==='easy')chosen=empty[Math.floor(Math.random()*empty.length)];
+else if(currentDifficulty==='medium')chosen=getWinningMove('X')??getWinningMove('O')??empty[Math.floor(Math.random()*empty.length)];
+else chosen=getBestMoveMinimax();
+if(chosen!==-1)makeMove(chosen,'X');computerThinking=false}
+function getWinningMove(player){for(let i=0;i<9;i++)if(boardState[i]===''){boardState[i]=player;const{winner}=checkWinner(boardState);boardState[i]='';if(winner===player)return i}return null}
+function getBestMoveMinimax(){let best=-Infinity,move=-1;for(let i=0;i<9;i++)if(boardState[i]===''){boardState[i]='X';const s=minimax(boardState,0,false);boardState[i]='';if(s>best){best=s;move=i}}return move!==-1?move:boardState.findIndex(c=>c==='')}
+function minimax(state,depth,isMax){const{winner}=checkWinner(state);if(winner==='X')return 10-depth;if(winner==='O')return depth-10;
+if(state.every(c=>c!==''))return 0;let best=isMax?-Infinity:Infinity;
+for(let i=0;i<9;i++)if(state[i]===''){state[i]=isMax?'X':'O';const s=minimax(state,depth+1,!isMax);state[i]='';best=isMax?Math.max(best,s):Math.min(best,s)}return best}
+createBoardUI();resetGame();updateScoreUI();
+document.querySelectorAll('.difficulty-btn').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('.difficulty-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');currentDifficulty=btn.dataset.diff;resetGame()}));
+restartBtn.addEventListener('click',resetGame);
+})();
+</script></body></html>

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Markdown 即時預覽</title>
+<style>
+:root{--bg:#07111f;--panel:#0d1c31;--line:#1d3a5c;--text:#d8e7f7;--muted:#7f9cbb;--cyan:#22d3ee;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:radial-gradient(circle at top,#102a4a,var(--bg) 60%);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans TC","Microsoft JhengHei",sans-serif;height:100vh;height:100dvh;display:flex;flex-direction:column;gap:12px;padding:16px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+h1.title{font-size:1.35rem;color:var(--cyan);letter-spacing:1px}.actions{display:flex;gap:8px}
+button{background:transparent;color:var(--cyan);border:1px solid var(--cyan);border-radius:8px;padding:8px 14px;cursor:pointer;font:inherit;font-size:.9rem;min-height:44px}
+button:hover{background:var(--cyan);color:var(--bg)}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+h2.label{font-size:.85rem;color:var(--muted);padding:9px 14px;border-bottom:1px solid var(--line)}
+textarea,#preview{flex:1;min-height:0;width:100%;padding:16px;overflow:auto;line-height:1.7}
+textarea{background:transparent;color:var(--text);border:0;resize:none;outline:none;font:15px/1.7 ui-monospace,Consolas,monospace}
+footer{display:flex;flex-wrap:wrap;gap:18px;font-size:.85rem;color:var(--muted)}footer b{color:var(--cyan)}
+#preview{overflow-wrap:anywhere}#preview>*{margin-bottom:.8em}
+#preview h1,#preview h2,#preview h3{color:#fff;line-height:1.35}
+#preview ul,#preview ol{padding-left:1.6em}#preview li::marker{color:var(--cyan)}#preview a{color:var(--cyan)}
+#preview blockquote{border-left:4px solid var(--cyan);background:rgba(34,211,238,.07);padding:8px 14px;color:#a9c4df}
+#preview code{background:#050c17;color:#7ee8f8;padding:2px 6px;border-radius:5px;font-size:.9em}
+#preview pre{background:#050c17;border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto}
+#preview hr{border:0;border-top:1px solid var(--line)}
+@media(max-width:768px){body{height:auto;min-height:100dvh;padding:12px}main{grid-template-columns:minmax(0,1fr)}section{height:55vh}}
+</style></head><body>
+<header><h1 class="title">⚡ Markdown 即時預覽</h1><div class="actions"><button type="button" id="sampleBtn">範例文字</button><button type="button" id="copyBtn">複製 HTML</button></div></header>
+<main><section><h2 class="label">輸入 Markdown</h2><textarea id="input" placeholder="在這裡輸入 Markdown……" aria-label="Markdown 輸入區" spellcheck="false"></textarea></section>
+<section><h2 class="label">即時預覽</h2><div id="preview"></div></section></main>
+<footer><span>字數 <b id="words">0</b></span><span>字元 <b id="chars">0</b></span><span>行數 <b id="lines">0</b></span></footer>
+<script>
+const $=id=>document.getElementById(id);const input=$('input'),preview=$('preview');
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function emphasis(s){return s.replace(/\*\*\*(?=\S)([\s\S]*?\S)\*\*\*/g,'<strong><em>$1</em></strong>').replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g,'<strong>$1</strong>').replace(/\*(?=[^\s*])([\s\S]*?[^\s*])\*/g,'<em>$1</em>')}
+function inline(text){const stash=[];const keep=h=>'\u0000'+(stash.push(h)-1)+'\u0000';
+text=text.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g,(m,t,c)=>keep('<code>'+esc(c)+'</code>'));
+text=text.replace(/\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g,(m,label,url)=>{const sc=url.match(/^([a-z][a-z0-9+.-]*):/i);if(sc&&!/^(https?|mailto|tel)$/i.test(sc[1]))return m;return keep('<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+emphasis(esc(label))+'</a>')});
+let out=emphasis(esc(text));while(/\u0000\d+\u0000/.test(out))out=out.replace(/\u0000(\d+)\u0000/g,(m,i)=>stash[i]);return out}
+const RE={fence:/^\s*(`{3,}|~{3,})/,head:/^(#{1,6})\s+(.*)$/,quote:/^\s*>\s?/,list:/^(\s*)([-*+]|\d+[.)])\s+(.*)$/,hr:/^\s*([-*_])(\s*\1){2,}\s*$/};
+const isBlock=l=>RE.fence.test(l)||RE.head.test(l)||RE.quote.test(l)||RE.list.test(l)||RE.hr.test(l);
+function parseList(lines,i){const first=lines[i].match(RE.list),indent=first[1].length,ordered=/\d/.test(first[2]),tag=ordered?'ol':'ul',items=[];
+while(i<lines.length){const m=lines[i].match(RE.list);if(!m||RE.hr.test(lines[i])||m[1].length<indent)break;
+if(m[1].length>indent){const[html,next]=parseList(lines,i);items[items.length-1]+=html;i=next}
+else{if(/\d/.test(m[2])!==ordered)break;items.push(inline(m[3]));i++}}
+return['<'+tag+'>'+items.map(t=>'<li>'+t+'</li>').join('')+'</'+tag+'>',i]}
+function parse(md){const lines=md.replace(/\r\n?/g,'\n').split('\n'),out=[];let i=0,m;
+while(i<lines.length){const line=lines[i];if(!line.trim()){i++;continue}
+if((m=line.match(RE.fence))){const mark=m[1],code=[];i++;while(i<lines.length){const t=lines[i].trim();if(t.startsWith(mark)&&t===t[0].repeat(t.length))break;code.push(lines[i++])}i++;out.push('<pre><code>'+esc(code.join('\n'))+'</code></pre>')}
+else if((m=line.match(RE.head))){out.push('<h'+m[1].length+'>'+inline(m[2])+'</h'+m[1].length+'>');i++}
+else if(RE.hr.test(line)){out.push('<hr>');i++}
+else if(RE.quote.test(line)){const q=[];while(i<lines.length&&RE.quote.test(lines[i]))q.push(lines[i++].replace(RE.quote,''));out.push('<blockquote>'+parse(q.join('\n'))+'</blockquote>')}
+else if(RE.list.test(line)){const[html,next]=parseList(lines,i);out.push(html);i=next}
+else{const para=[];while(i<lines.length&&lines[i].trim()&&!isBlock(lines[i]))para.push(lines[i++]);out.push('<p>'+inline(para.join('\n')).replace(/\n/g,'<br>')+'</p>')}}
+return out.join('\n')}
+function render(){preview.innerHTML=parse(input.value);const text=preview.textContent;
+const cjk=/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu;
+const han=(text.match(cjk)||[]).length,others=(text.replace(cjk,' ').match(/[\p{L}\p{N}]+/gu)||[]).length;
+$('words').textContent=han+others;$('chars').textContent=[...input.value.replace(/\s/g,'')].length;$('lines').textContent=input.value?input.value.split('\n').length:0}
+const sample=['# Markdown 即時預覽','','支援 **粗體**、*斜體*、`行內程式碼` 與 [連結](https://developer.mozilla.org/)。','','## 清單','- 即時更新','- 響應式版面','  - 電腦左右排列','  - 手機上下排列','','1. 輸入文字','2. 查看預覽','3. 複製 HTML','','> 簡單，就是最好的設計。','','### 程式碼區塊','```js','function hello(name) {','  return `哈囉，${name}！`;','}','```'].join('\n');
+$('sampleBtn').addEventListener('click',()=>{input.value=sample;render()});
+let timer;$('copyBtn').addEventListener('click',async()=>{const html=preview.innerHTML;let ok=false;
+if(html){try{await navigator.clipboard.writeText(html);ok=true}catch(e){const b=document.createElement('textarea');b.value=html;document.body.appendChild(b);b.select();ok=document.execCommand('copy');b.remove()}}
+$('copyBtn').textContent=!html?'沒有內容':ok?'✓ 已複製':'複製失敗';clearTimeout(timer);timer=setTimeout(()=>$('copyBtn').textContent='複製 HTML',1500)});
+input.addEventListener('input',render);input.value=sample;render();
+</script></body></html>

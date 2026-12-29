@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>石頭剪刀布</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:28px 16px;font-family:"Microsoft JhengHei",system-ui,sans-serif;background:radial-gradient(ellipse at 50% 0%,rgba(24,91,160,.25),transparent 55%),#050b1d;color:#e6f3ff;text-align:center}
+h1{color:#22d3ee;letter-spacing:3px}.sub{color:#8296b5;font-size:14px}
+.arena{display:flex;justify-content:center;align-items:center;gap:18px;margin:28px auto;max-width:560px}
+.side{flex:1;background:linear-gradient(145deg,#101f3b,#081327);border:1px solid rgba(34,211,238,.25);border-radius:18px;padding:24px 8px}
+.side .who{color:#8296b5;font-size:13px}.side .hand{font-size:64px;margin:10px 0}.vs{font-size:22px;color:#22d3ee;font-weight:800}
+#result{font-size:24px;font-weight:800;min-height:36px;color:#22d3ee}
+.choices{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:18px}
+.choices button{min-width:104px;min-height:64px;font-size:19px;font-weight:700;border-radius:14px;border:1px solid rgba(34,211,238,.4);background:#0b1730;color:#e6f3ff;cursor:pointer}
+.choices button:active{transform:scale(.96)}
+.score{margin-top:22px;color:#8296b5}.score b{color:#22d3ee;font-size:20px}
+@media(max-width:480px){.side .hand{font-size:48px}.choices button{min-width:96px}}
+</style></head><body>
+<h1>✊ 石頭剪刀布</h1><p class="sub">核心判定邏輯由 Groq 產出，外殼由小妹整合</p>
+<div class="arena"><div class="side"><div class="who">你</div><div class="hand" id="ph">❓</div></div><div class="vs">VS</div>
+<div class="side"><div class="who">電腦</div><div class="hand" id="ch">❓</div></div></div>
+<div id="result">選一個出拳吧！</div>
+<div class="choices"><button data-c="rock">✊ 石頭</button><button data-c="scissors">✌️ 剪刀</button><button data-c="paper">🖐️ 布</button></div>
+<div class="score">勝 <b id="w">0</b>　平 <b id="d">0</b>　敗 <b id="l">0</b></div>
+<script>
+// 以下核心邏輯由 Groq (gpt-oss-120b) 產出
+const OPTIONS=['rock','paper','scissors'];
+function getComputerChoice(){const index=Math.floor(Math.random()*OPTIONS.length);return OPTIONS[index]}
+function judge(player,computer){const p=player,c=computer;if(p===c)return 'draw';
+const winMap={rock:'scissors',paper:'rock',scissors:'paper'};return winMap[p]===c?'win':'lose'}
+// 外殼（小妹整合）
+const ICON={rock:'✊',scissors:'✌️',paper:'🖐️'};let w=0,d=0,l=0;
+document.querySelectorAll('.choices button').forEach(b=>b.onclick=()=>{
+const p=b.dataset.c,c=getComputerChoice(),r=judge(p,c);
+document.getElementById('ph').textContent=ICON[p];document.getElementById('ch').textContent=ICON[c];
+if(r==='win'){w++;document.getElementById('result').textContent='🎉 你贏了！'}
+else if(r==='lose'){l++;document.getElementById('result').textContent='💻 電腦贏了'}
+else{d++;document.getElementById('result').textContent='🤝 平手'}
+document.getElementById('w').textContent=w;document.getElementById('d').textContent=d;document.getElementById('l').textContent=l});
+</script></body></html>

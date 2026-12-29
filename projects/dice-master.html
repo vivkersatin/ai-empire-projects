@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#050b1d"><title>骰子大師 Dice Master</title>
+<style>
+:root{--bg:#050b1d;--panel:#0b1730;--cyan:#22d3ee;--text:#e6f3ff;--muted:#8296b5;--border:rgba(34,211,238,.2)}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:30px 16px;font-family:"Segoe UI","Microsoft JhengHei",sans-serif;background:radial-gradient(ellipse at 50% 0%,rgba(24,91,160,.2),transparent 55%),var(--bg);color:var(--text)}
+button,select{font:inherit}.container{max-width:900px;margin:auto}header{text-align:center;margin-bottom:32px}
+.logo{width:65px;height:65px;display:grid;place-items:center;margin:0 auto 14px;border:1px solid var(--cyan);border-radius:18px;color:var(--cyan);font-size:35px;background:rgba(34,211,238,.08)}
+h1{font-size:clamp(28px,5vw,40px);margin:0;letter-spacing:3px;background:linear-gradient(90deg,#22d3ee,#8abaff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.subtitle{color:var(--muted);margin-top:9px;font-size:14px}
+.panel{background:linear-gradient(145deg,rgba(16,31,59,.95),rgba(8,19,39,.98));border:1px solid var(--border);border-radius:18px;padding:24px;margin-bottom:20px}
+.section-title{font-size:15px;font-weight:700;color:var(--cyan);margin-bottom:20px;letter-spacing:1px}
+.settings{display:grid;grid-template-columns:1fr 1fr;gap:20px}.field label{display:block;color:var(--muted);font-size:13px;margin-bottom:10px}
+select{width:100%;padding:13px 14px;border:1px solid var(--border);border-radius:10px;background:#09152b;color:var(--text);outline:none;cursor:pointer}
+.roll-btn{width:100%;margin-top:24px;padding:16px;border:0;border-radius:12px;background:linear-gradient(110deg,#087da8,#1689ed);color:#fff;font-size:17px;font-weight:700;letter-spacing:2px;cursor:pointer;min-height:52px}
+.roll-btn:disabled{opacity:.65;cursor:wait}.result-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:22px}
+.result-top .section-title{margin:0}.status{font-size:12px;color:var(--muted)}
+.dice-area{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:16px;min-height:100px}
+.die{width:76px;height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid rgba(34,211,238,.5);border-radius:14px;background:linear-gradient(145deg,#142c4c,#09172e);animation:appear .4s ease both}
+.die .number{font-size:30px;font-weight:800;color:var(--cyan)}.die .die-label{font-size:10px;color:var(--muted);margin-top:2px}
+.die.rolling{animation:shake .12s infinite alternate}
+@keyframes appear{from{opacity:0;transform:translateY(15px) scale(.7)}to{opacity:1;transform:none}}
+@keyframes shake{from{transform:rotate(-12deg) scale(.95)}to{transform:rotate(12deg) scale(1.05)}}
+.total-box{margin-top:24px;padding:18px;text-align:center;border-radius:12px;background:rgba(34,211,238,.06);border:1px solid rgba(34,211,238,.16)}
+.total-label{font-size:12px;color:var(--muted)}.total{font-size:38px;font-weight:800;color:var(--cyan);margin-top:4px}
+.history-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}.history-header .section-title{margin:0}
+.clear-btn{border:1px solid rgba(255,100,120,.3);background:rgba(255,100,120,.06);color:#ff899c;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:12px;min-height:44px}
+.history-list{display:flex;flex-direction:column;gap:9px}
+.history-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 14px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);border-radius:10px}
+.history-time{font-size:11px;color:var(--muted);margin-bottom:5px}.history-values{font-size:13px;color:#c8d8eb}
+.history-total{color:var(--cyan);font-size:20px;font-weight:800;white-space:nowrap}
+.empty{text-align:center;color:var(--muted);padding:30px 10px;font-size:13px}
+footer{text-align:center;color:#536783;font-size:11px;padding:12px}
+@media(max-width:520px){body{padding:22px 12px}.panel{padding:18px}.settings{gap:12px}.die{width:65px;height:65px}.die .number{font-size:25px}.total{font-size:32px}}
+</style></head><body>
+<div class="container"><header><div class="logo">🎲</div><h1>骰子大師</h1><div class="subtitle">DICE MASTER · 掌握每一次隨機</div></header>
+<main>
+<section class="panel"><div class="section-title">⚙ 擲骰設定</div><div class="settings">
+<div class="field"><label for="diceCount">骰子顆數</label><select id="diceCount"><option value="1">1 顆骰子</option><option value="2">2 顆骰子</option><option value="3" selected>3 顆骰子</option><option value="4">4 顆骰子</option><option value="5">5 顆骰子</option><option value="6">6 顆骰子</option></select></div>
+<div class="field"><label for="diceSides">骰子面數</label><select id="diceSides"><option value="4">D4 · 四面骰</option><option value="6" selected>D6 · 六面骰</option><option value="8">D8 · 八面骰</option><option value="10">D10 · 十面骰</option><option value="12">D12 · 十二面骰</option><option value="20">D20 · 二十面骰</option></select></div>
+</div><button class="roll-btn" id="rollBtn" onclick="rollDice()">⚡ 開始擲骰</button></section>
+<section class="panel"><div class="result-top"><div class="section-title">🎯 擲骰結果</div><div class="status" id="status">等待擲骰中...</div></div>
+<div class="dice-area" id="diceArea"><div class="empty">按下「開始擲骰」來試試手氣！</div></div>
+<div class="total-box"><div class="total-label">TOTAL · 骰子總和</div><div class="total" id="total">—</div></div></section>
+<section class="panel"><div class="history-header"><div class="section-title">📋 最近擲骰紀錄</div><button class="clear-btn" onclick="clearHistory()">清除紀錄</button></div>
+<div class="history-list" id="historyList"><div class="empty">尚無擲骰紀錄</div></div></section>
+</main><footer>DICE MASTER © 2026 · 每一次擲骰，都是全新的可能</footer></div>
+<script>
+const diceArea=document.getElementById('diceArea'),totalDisplay=document.getElementById('total'),statusDisplay=document.getElementById('status'),rollBtn=document.getElementById('rollBtn'),historyList=document.getElementById('historyList');
+let history=[],isRolling=false;
+function randomDice(sides){if(window.crypto&&window.crypto.getRandomValues){const range=0x100000000,limit=range-(range%sides),buffer=new Uint32Array(1);do{window.crypto.getRandomValues(buffer)}while(buffer[0]>=limit);return(buffer[0]%sides)+1}return Math.floor(Math.random()*sides)+1}
+function createDice(values,rolling=false){diceArea.innerHTML='';values.forEach((value,index)=>{const die=document.createElement('div');die.className='die'+(rolling?' rolling':'');die.style.animationDelay=(index*0.04)+'s';const n=document.createElement('div');n.className='number';n.textContent=value;const l=document.createElement('div');l.className='die-label';l.textContent='DICE '+(index+1);die.append(n,l);diceArea.appendChild(die)})}
+function rollDice(){if(isRolling)return;isRolling=true;rollBtn.disabled=true;rollBtn.textContent='⏳ 擲骰中...';statusDisplay.textContent='骰子正在滾動...';
+const count=Number(document.getElementById('diceCount').value),sides=Number(document.getElementById('diceSides').value);
+createDice(Array.from({length:count},()=>randomDice(sides)),true);totalDisplay.textContent='...';let ticks=0;
+const animation=setInterval(()=>{createDice(Array.from({length:count},()=>randomDice(sides)),true);ticks++;
+if(ticks>=12){clearInterval(animation);const results=Array.from({length:count},()=>randomDice(sides));const sum=results.reduce((a,b)=>a+b,0);
+createDice(results);totalDisplay.textContent=sum;statusDisplay.textContent='完成！'+count+' 顆 D'+sides+' 骰子';
+history.unshift({results,sum,count,sides,time:new Date()});if(history.length>10)history.pop();renderHistory();
+isRolling=false;rollBtn.disabled=false;rollBtn.textContent='⚡ 再擲一次'}},75)}
+function renderHistory(){historyList.innerHTML='';if(!history.length){historyList.innerHTML='<div class="empty">尚無擲骰紀錄</div>';return}
+history.forEach((item,index)=>{const e=document.createElement('div');e.className='history-item';const info=document.createElement('div');
+const t=document.createElement('div');t.className='history-time';t.textContent='#'+(index+1)+' · '+item.time.toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})+' · '+item.count+' 顆 D'+item.sides;
+const v=document.createElement('div');v.className='history-values';v.textContent=item.results.join('  +  ');
+const s=document.createElement('div');s.className='history-total';s.textContent='Σ '+item.sum;info.append(t,v);e.append(info,s);historyList.appendChild(e)})}
+function clearHistory(){if(!history.length)return;if(!confirm('確定要清除所有擲骰紀錄嗎？'))return;history=[];renderHistory()}
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='SELECT'&&e.target.tagName!=='BUTTON'){e.preventDefault();rollDice()}});
+</script></body></html>

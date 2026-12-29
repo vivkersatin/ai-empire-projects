@@ -1,0 +1,61 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>幸運轉盤</title><style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:"Microsoft JhengHei",sans-serif}
+body{min-height:100vh;background:linear-gradient(135deg,#0a1128,#0f2557 60%,#0a1128);color:#cfe3ff;padding:16px}
+h1{text-align:center;font-size:1.6em;margin:10px 0;color:#4dd0ff;text-shadow:0 0 12px #1e90ff}
+.wrap{max-width:900px;margin:auto;display:flex;flex-wrap:wrap;gap:16px;justify-content:center}
+.card{background:rgba(15,35,90,.6);border:1px solid #1e4fa0;border-radius:12px;padding:14px;box-shadow:0 0 18px rgba(30,100,255,.25)}
+.wheelBox{position:relative;width:min(90vw,380px);text-align:center}
+canvas{width:100%;max-width:380px;height:auto;border-radius:50%;box-shadow:0 0 25px rgba(0,150,255,.5)}
+#go{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:76px;height:76px;border-radius:50%;border:3px solid #4dd0ff;background:radial-gradient(circle,#123a7a,#0a1f4d);color:#4dd0ff;font-size:1.05em;font-weight:bold;cursor:pointer;box-shadow:0 0 15px #1e90ff}
+#go:disabled{opacity:.4;cursor:not-allowed}
+#result{margin-top:12px;min-height:34px;font-size:1.25em;color:#ffd76e;text-shadow:0 0 10px rgba(255,200,60,.6)}
+.panel{width:min(90vw,380px)}
+.panel h2{font-size:1em;color:#4dd0ff;margin-bottom:8px}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+input{background:#0b1e4a;border:1px solid #2a5db0;border-radius:6px;color:#cfe3ff;padding:6px 8px;font-size:.9em;width:100%}
+input:focus{outline:none;border-color:#4dd0ff;box-shadow:0 0 8px rgba(77,208,255,.5)}
+#hist{list-style:none;max-height:150px;overflow-y:auto;margin-top:6px;font-size:.85em}
+#hist li{padding:5px 8px;border-bottom:1px dashed #1e4fa0;display:flex;justify-content:space-between}
+#hist li span:last-child{color:#7fa8d9;font-size:.85em}
+#clr{margin-top:8px;background:none;border:1px solid #2a5db0;color:#7fa8d9;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:.8em}
+#clr:hover{color:#4dd0ff;border-color:#4dd0ff}
+@media(min-width:820px){.wheelBox{width:400px}.panel{flex:1;min-width:300px}}
+</style></head><body>
+<h1>🎡 幸運轉盤</h1>
+<div class="wrap">
+<div class="card wheelBox">
+<canvas id="cv" width="400" height="400"></canvas>
+<button id="go" onclick="spin()">開始</button>
+<div id="result"></div>
+</div>
+<div class="card panel">
+<h2>⚙ 獎項設定（可編輯）</h2>
+<div class="pgrid" id="pg"></div>
+<h2 style="margin-top:14px">📜 歷史紀錄</h2>
+<ul id="hist"></ul>
+<button id="clr" onclick="hist=[];drawHist()">清空紀錄</button>
+</div>
+</div>
+<script>
+const prizes=["大獎","好禮","謝謝","再來","小獎","幸運"];
+const colors=["#1565c0","#0097a7","#5e35b1","#0277bd","#00838f","#283593"];
+const cv=document.getElementById("cv"),ctx=cv.getContext("2d"),N=6,TAU=Math.PI*2;
+let ang=0,spinning=false,hist=[];
+const pg=document.getElementById("pg");
+prizes.forEach((p,i)=>{const inp=document.createElement("input");inp.value=p;inp.maxLength=8;inp.oninput=()=>{prizes[i]=inp.value||"？";draw(ang)};pg.appendChild(inp)});
+function draw(a){const c=200,r=196;ctx.clearRect(0,0,400,400);
+for(let i=0;i<N;i++){const s=a+i*TAU/N;ctx.beginPath();ctx.moveTo(c,c);ctx.arc(c,c,r,s,s+TAU/N);ctx.closePath();ctx.fillStyle=colors[i%6];ctx.fill();ctx.strokeStyle="#4dd0ff";ctx.lineWidth=2;ctx.stroke();
+ctx.save();ctx.translate(c,c);ctx.rotate(s+TAU/N/2);ctx.textAlign="right";ctx.fillStyle="#fff";ctx.font="bold 18px sans-serif";ctx.fillText(prizes[i].slice(0,8),r-18,6);ctx.restore()}
+ctx.beginPath();ctx.arc(c,c,26,0,TAU);ctx.fillStyle="#0a1f4d";ctx.fill();ctx.strokeStyle="#4dd0ff";ctx.lineWidth=3;ctx.stroke();
+ctx.beginPath();ctx.moveTo(200,0);ctx.lineTo(188,-14+26);ctx.lineTo(212,-14+26);ctx.closePath();ctx.fillStyle="#ffd76e";ctx.fill()}
+function idx(){const i=Math.floor(((((-ang%TAU)+TAU)%TAU)+TAU/N/2)%TAU/(TAU/N));return (N-i)%N}
+function spin(){if(spinning)return;spinning=true;document.getElementById("go").disabled=true;
+const target=ang+TAU*(5+Math.random()*3)+Math.random()*TAU,dur=4000,t0=performance.now(),a0=ang;
+function step(t){let p=Math.min((t-t0)/dur,1);p=1-Math.pow(1-p,3);ang=a0+(target-a0)*p;draw(ang);
+if(p<1)requestAnimationFrame(step);else{spinning=false;document.getElementById("go").disabled=false;
+const win=prizes[idx()];document.getElementById("result").textContent="🎉 恭喜獲得："+win;
+hist.unshift({n:win,t:new Date().toLocaleTimeString("zh-TW")});drawHist()}}
+requestAnimationFrame(step)}
+function drawHist(){const h=document.getElementById("hist");h.innerHTML=hist.slice(0,20).map(x=>`<li><span>🏆 ${x.n}</span><span>${x.t}</span></li>`).join("")||'<li><span style="color:#7fa8d9">尚無紀錄</span></li>'}
+draw(0);drawHist();
+</script></body></html>

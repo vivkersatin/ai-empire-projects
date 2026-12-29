@@ -1,0 +1,43 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>打地鼠</title><style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 20%,#0a2463 0%,#050d24 70%,#02060f 100%);font-family:"Microsoft JhengHei",sans-serif;color:#cfe8ff;overflow:hidden}
+h1{font-size:clamp(1.4rem,5vw,2.2rem);letter-spacing:.3em;color:#4fd8ff;text-shadow:0 0 12px #0af,0 0 30px #06f;margin:12px 0}
+#hud{display:flex;gap:14px;margin-bottom:10px;flex-wrap:wrap;justify-content:center}
+.box{background:rgba(10,40,100,.45);border:1px solid #1e5bbf;border-radius:10px;padding:6px 16px;font-size:clamp(.8rem,3vw,1.05rem);box-shadow:0 0 10px rgba(30,91,191,.5) inset,0 0 8px rgba(0,140,255,.3)}
+.box b{color:#4fd8ff;font-size:1.2em}
+#board{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(6px,2vw,14px);width:min(92vw,420px);padding:14px;background:rgba(5,15,45,.6);border:1px solid #123c8a;border-radius:16px;box-shadow:0 0 25px rgba(0,110,255,.25)}
+.hole{position:relative;aspect-ratio:1;border-radius:50%;background:radial-gradient(ellipse at 50% 35%,#03102e 40%,#0a2a6b 75%,#123c8a 100%);border:2px solid #1e5bbf;overflow:hidden;cursor:pointer;box-shadow:0 0 12px rgba(0,140,255,.35) inset}
+.mole{position:absolute;left:50%;bottom:-100%;width:72%;height:100%;transform:translateX(-50%);transition:bottom .12s ease-out;display:flex;align-items:flex-end;justify-content:center;pointer-events:none}
+.hole.up .mole{bottom:0}
+.face{width:100%;text-align:center;font-size:clamp(1.6rem,8vw,2.6rem);line-height:1.4;filter:drop-shadow(0 0 6px #08f)}
+.hole.hit{background:radial-gradient(ellipse at 50% 35%,#0a4a2e 40%,#0e7a4a 100%)}
+.pop{position:absolute;left:50%;top:20%;transform:translate(-50%,0);font-weight:bold;color:#7dffab;text-shadow:0 0 8px #0f8;animation:up .6s forwards;pointer-events:none;font-size:1rem}
+@keyframes up{to{transform:translate(-50%,-30px);opacity:0}}
+#ctrl{display:flex;gap:10px;margin-top:14px;align-items:center;flex-wrap:wrap;justify-content:center}
+select,button{font-family:inherit;font-size:clamp(.9rem,3vw,1.1rem);padding:8px 18px;border-radius:10px;border:1px solid #2e7bff;background:rgba(10,40,110,.6);color:#cfe8ff;cursor:pointer}
+button{background:linear-gradient(180deg,#1266e0,#0a3fa0);border-color:#4fd8ff;font-weight:bold;letter-spacing:.15em;box-shadow:0 0 14px rgba(0,150,255,.5)}
+button:active{transform:scale(.95)}
+#over{position:fixed;inset:0;background:rgba(2,6,18,.85);display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;z-index:9;text-align:center}
+#over h2{color:#4fd8ff;font-size:1.8rem;text-shadow:0 0 14px #0af}
+#over p{font-size:1.1rem}
+</style></head><body>
+<h1>⚡ 打地鼠 ⚡</h1>
+<div id="hud"><div class="box">時間 <b id="t">30</b></div><div class="box">得分 <b id="s">0</b></div><div class="box">最高 <b id="hi">0</b></div></div>
+<div id="board"></div>
+<div id="ctrl"><select id="lv"><option value="slow">慢速</option><option value="mid" selected>中速</option><option value="fast">快速</option></select><button id="go">開始</button></div>
+<div id="over"><h2>時間到！</h2><p id="r"></p><button id="re">再玩一次</button></div>
+<script>
+const B=document.getElementById('board'),T=document.getElementById('t'),S=document.getElementById('s'),HI=document.getElementById('hi'),LV=document.getElementById('lv'),GO=document.getElementById('go'),OV=document.getElementById('over'),R=document.getElementById('r');
+const SPD={slow:[900,700],mid:[600,450],fast:[380,300]};
+let holes=[],sc=0,left=30,timer=null,spawner=null,run=false;
+HI.textContent=localStorage.getItem('mole_hi')||0;
+for(let i=0;i<9;i++){const h=document.createElement('div');h.className='hole';h.innerHTML='<div class="mole"><div class="face">🐹</div></div>';h.dataset.st='0';const tap=e=>{e.preventDefault();hit(h)};h.addEventListener('touchstart',tap,{passive:false});h.addEventListener('mousedown',tap);B.appendChild(h);holes.push(h)}
+function hit(h){if(!run||h.dataset.st=='1')return;h.dataset.st='0';h.classList.remove('up','hit');sc++;S.textContent=sc;const p=document.createElement('div');p.className='pop';p.textContent='+1';h.appendChild(p);setTimeout(()=>p.remove(),600)}
+function spawn(){const idle=holes.filter(h=>h.dataset.st=='0');if(!idle.length)return;const h=idle[Math.random()*idle.length|0];h.dataset.st='1';h.classList.add('up');const[gap,out]=SPD[LV.value];setTimeout(()=>{if(h.dataset.st=='1'){h.dataset.st='0';h.classList.remove('up')}},out)}
+function start(){sc=0;left=30;S.textContent=0;T.textContent=30;OV.style.display='none';run=true;GO.disabled=true;
+timer=setInterval(()=>{T.textContent=--left;if(left<=0)end()},1000);
+const[gap]=SPD[LV.value];spawner=setInterval(spawn,gap)}
+function end(){run=false;clearInterval(timer);clearInterval(spawner);GO.disabled=false;holes.forEach(h=>{h.dataset.st='0';h.classList.remove('up','hit')});
+const hi=+(localStorage.getItem('mole_hi')||0);if(sc>hi){localStorage.setItem('mole_hi',sc);HI.textContent=sc;R.textContent=`得分 ${sc} 🎉 新紀錄！`}else{R.textContent=`得分 ${sc}，最高分 ${hi}`}OV.style.display='flex'}
+GO.onclick=start;document.getElementById('re').onclick=start;
+</script></body></html>
