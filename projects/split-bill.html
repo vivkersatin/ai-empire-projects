@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>分帳計算機</title>
+<style>
+  :root { --bg: #050b1d; --card: #0f172a; --line: #1e293b; --accent: #22d3ee; --text: #f1f5f9; --muted: #94a3b8; --danger: #f87171; }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Noto Sans TC", sans-serif; }
+  body { background: var(--bg); color: var(--text); padding: 16px; line-height: 1.5; }
+  .wrap { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  h1 { text-align: center; color: var(--accent); font-size: 1.6rem; padding: 8px 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  h2 { font-size: 1.1rem; color: var(--accent); margin-bottom: 12px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  input, select, button { min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 1rem; }
+  input[type="text"], input[type="number"], select { flex: 1; min-width: 120px; }
+  button { background: var(--accent); color: #050b1d; font-weight: 700; border: none; cursor: pointer; padding: 0 16px; }
+  button:hover { opacity: 0.9; }
+  button.del { background: transparent; color: var(--danger); border: 1px solid var(--danger); min-height: 36px; padding: 0 10px; font-size: 0.9rem; }
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .tag { display: inline-flex; align-items: center; gap: 6px; background: var(--bg); border: 1px solid var(--line); padding: 4px 10px; border-radius: 99px; font-size: 0.95rem; }
+  .tag button { min-height: 28px; width: 28px; padding: 0; border-radius: 50%; background: transparent; color: var(--danger); font-size: 1rem; }
+  .checks { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+  .chk { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; user-select: none; }
+  .chk input { min-height: auto; width: 18px; height: 18px; accent-color: var(--accent); }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .item { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--bg); border: 1px solid var(--line); padding: 10px 12px; border-radius: 8px; flex-wrap: wrap; }
+  .muted { color: var(--muted); font-size: 0.9rem; }
+  .pos { color: #34d399; font-weight: 700; }
+  .neg { color: var(--danger); font-weight: 700; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .stat { background: var(--bg); border: 1px solid var(--line); padding: 10px; border-radius: 8px; }
+  .empty { color: var(--muted); text-align: center; padding: 12px; }
+  .full { width: 100%; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>分帳計算機</h1>
+  <section class="card">
+    <h2>1. 成員名單</h2>
+    <div class="row">
+      <input type="text" id="memberName" placeholder="輸入成員名稱（如：小明）">
+      <button onclick="addMember()">新增成員</button>
+    </div>
+    <div class="tags" id="memberList"></div>
+  </section>
+  <section class="card">
+    <h2>2. 新增消費</h2>
+    <div class="row" style="margin-bottom:8px;">
+      <input type="text" id="expTitle" placeholder="項目（如：晚餐）">
+      <input type="number" id="expAmount" placeholder="金額" min="0" step="1">
+    </div>
+    <div class="row" style="margin-bottom:8px;">
+      <select id="expPayer"></select>
+    </div>
+    <div class="muted">參與分攤者：</div>
+    <div class="checks" id="expParts"></div>
+    <button class="full" onclick="addExpense()">新增消費</button>
+  </section>
+  <section class="card">
+    <h2>3. 消費明細</h2>
+    <div class="list" id="expList"></div>
+  </section>
+  <section class="card">
+    <h2>4. 每人收支總覽</h2>
+    <div class="grid" id="summaryGrid"></div>
+  </section>
+  <section class="card">
+    <h2>5. 最少轉帳結算清單</h2>
+    <div class="list" id="settleList"></div>
+  </section>
+</div>
+<script>
+  let members = ['小明', '小華', '小美'];
+  let expenses = [];
+  const $ = id => document.getElementById(id);
+  const fmt = n => Math.round(n * 100) / 100;
+  function addMember() {
+    const name = $('memberName').value.trim();
+    if (!name) return;
+    if (members.includes(name)) return alert('成員已存在');
+    members.push(name);
+    $('memberName').value = '';
+    render();
+  }
+  function removeMember(name) {
+    members = members.filter(m => m !== name);
+    expenses = expenses.filter(e => e.payer !== name).map(e => ({
+      ...e,
+      parts: e.parts.filter(p => p !== name)
+    })).filter(e => e.parts.length > 0);
+    render();
+  }
+  function addExpense() {
+    const title = $('expTitle').value.trim() || '未命名項目';
+    const amount = parseFloat($('expAmount').value);
+    const payer = $('expPayer').value;
+    const parts = [...document.querySelectorAll('.part-cb:checked')].map(el => el.value);
+    if (!payer) return alert('請先新增成員');
+    if (isNaN(amount) || amount <= 0) return alert('請輸入大於 0 的金額');
+    if (parts.length === 0) return alert('請至少選擇一位參與者');
+    expenses.push({ id: Date.now(), title, amount, payer, parts });
+    $('expTitle').value = '';
+    $('expAmount').value = '';
+    render();
+  }
+  function removeExpense(id) {
+    expenses = expenses.filter(e => e.id !== id);
+    render();
+  }
+  function calcSettlement() {
+    const paid = {}, share = {}, bal = {};
+    members.forEach(m => { paid[m] = 0; share[m] = 0; bal[m] = 0; });
+    expenses.forEach(e => {
+      paid[e.payer] += e.amount;
+      const per = e.amount / e.parts.length;
+      e.parts.forEach(p => { share[p] += per; });
+    });
+    const debtors = [], creditors = [];
+    members.forEach(m => {
+      bal[m] = paid[m] - share[m];
+      if (bal[m] < -0.01) debtors.push({ name: m, amt: -bal[m] });
+      else if (bal[m] > 0.01) creditors.push({ name: m, amt: bal[m] });
+    });
+    debtors.sort((a, b) => b.amt - a.amt);
+    creditors.sort((a, b) => b.amt - a.amt);
+    const txs = [];
+    let i = 0, j = 0;
+    while (i < debtors.length && j < creditors.length) {
+      const amt = Math.min(debtors[i].amt, creditors[j].amt);
+      if (amt > 0.01) txs.push({ from: debtors[i].name, to: creditors[j].name, amt: fmt(amt) });
+      debtors[i].amt -= amt;
+      creditors[j].amt -= amt;
+      if (debtors[i].amt <= 0.01) i++;
+      if (creditors[j].amt <= 0.01) j++;
+    }
+    return { paid, share, bal, txs };
+  }
+  function render() {
+    $('memberList').innerHTML = members.length
+      ? members.map(m => `<span class="tag">${m}<button onclick="removeMember('${m.replace(/'/g, "\\'")}')">×</button></span>`).join('')
+      : '<span class="empty">尚無成員</span>';
+    const prevPayer = $('expPayer').value;
+    $('expPayer').innerHTML = members.map(m => `<option value="${m}">${m}（付款人）</option>`).join('');
+    if (members.includes(prevPayer)) $('expPayer').value = prevPayer;
+    $('expParts').innerHTML = members.length
+      ? members.map(m => `<label class="chk"><input type="checkbox" class="part-cb" value="${m}" checked>${m}</label>`).join('')
+      : '<span class="empty">請先新增成員</span>';
+    $('expList').innerHTML = expenses.length
+      ? expenses.map(e => `
+        <div class="item">
+          <div>
+            <strong>${e.title}</strong> — <span style="color:var(--accent)">$${fmt(e.amount)}</span>
+            <div class="muted">${e.payer} 付款｜分攤：${e.parts.join('、')}</div>
+          </div>
+          <button class="del" onclick="removeExpense(${e.id})">刪除</button>
+        </div>`).join('')
+      : '<div class="empty">尚無消費紀錄</div>';
+    const { paid, share, bal, txs } = calcSettlement();
+    $('summaryGrid').innerHTML = members.length
+      ? members.map(m => {
+          const b = fmt(bal[m]);
+          const cls = b > 0 ? 'pos' : b < 0 ? 'neg' : '';
+          const txt = b > 0 ? `應收 $${b}` : b < 0 ? `應付 $${-b}` : '結清 $0';
+          return `<div class="stat"><strong>${m}</strong><div class="muted">先付 $${fmt(paid[m])} / 應攤 $${fmt(share[m])}</div><div class="${cls}">${txt}</div></div>`;
+        }).join('')
+      : '<div class="empty">尚無資料</div>';
+    $('settleList').innerHTML = txs.length
+      ? txs.map(t => `<div class="item"><span><strong>${t.from}</strong> → <strong>${t.to}</strong></span><span style="color:var(--accent);font-weight:700">$${t.amt}</span></div>`).join('')
+      : '<div class="empty">目前無須轉帳（已結清）</div>';
+  }
+  $('memberName').addEventListener('keydown', e => { if (e.key === 'Enter') addMember(); });
+  render();
+</script>
+</body>
+</html>

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>康威生命遊戲</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#050b1d;color:#e2e8f0;font-family:system-ui,"Noto Sans TC",sans-serif;min-height:100vh;padding:20px}
+main{max-width:850px;margin:auto}
+h1{text-align:center;color:#22d3ee;font-size:clamp(24px,5vw,36px);margin:12px 0}
+.sub{text-align:center;color:#8295b5;margin-bottom:22px}
+.panel{background:#0c1830;border:1px solid #1c3555;border-radius:14px;padding:16px;margin-bottom:14px}
+.stats{display:flex;justify-content:center;gap:30px;text-align:center}
+.stats strong{display:block;color:#22d3ee;font-size:25px}
+.stats span{font-size:13px;color:#94a3b8}
+.controls{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+button,select{min-height:46px;border:1px solid #24506a;border-radius:9px;background:#122642;color:#e2e8f0;padding:9px;cursor:pointer;font-size:14px}
+button:hover,select:hover{border-color:#22d3ee;background:#183653}
+button.primary{background:#087c91;border-color:#22d3ee;color:white}
+button:active{transform:scale(.97)}
+canvas{display:block;width:100%;height:auto;aspect-ratio:1.5;background:#071225;border:1px solid #1e4563;border-radius:10px;touch-action:pan-y;cursor:crosshair}
+.settings{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+input[type=range]{flex:1;min-width:120px;accent-color:#22d3ee}
+label{font-size:14px;color:#a9bdd4}
+select{flex:1;min-width:130px}
+.hint{text-align:center;color:#7186a5;font-size:12px;margin-top:10px}
+@media(max-width:480px){body{padding:12px}.controls{grid-template-columns:repeat(2,1fr)}.panel{padding:12px}.stats{gap:20px}}
+</style>
+</head>
+<body>
+<main>
+<h1>康威生命遊戲</h1>
+<div class="sub">CONWAY'S GAME OF LIFE · 細胞自組織模擬</div>
+<div class="panel stats">
+<div><strong id="generation">0</strong><span>目前世代</span></div>
+<div><strong id="population">0</strong><span>存活細胞</span></div>
+<div><strong id="status">暫停</strong><span>運行狀態</span></div>
+</div>
+<div class="panel">
+<canvas id="game" width="600" height="400"></canvas>
+<div class="hint">點擊或觸控格子，即可切換細胞生死</div>
+</div>
+<div class="panel">
+<div class="controls">
+<button class="primary" id="play">▶ 播放</button>
+<button id="step">⏭ 單步</button>
+<button id="random">🎲 隨機</button>
+<button id="clear">✕ 清除</button>
+</div>
+</div>
+<div class="panel settings">
+<label for="speed">播放速度</label>
+<input id="speed" type="range" min="1" max="20" value="8">
+<span id="speedValue">8 世代/秒</span>
+</div>
+<div class="panel settings">
+<label for="pattern">預設圖案</label>
+<select id="pattern">
+<option value="">選擇圖案...</option>
+<option value="glider">滑翔機 Glider</option>
+<option value="pulsar">脈衝星 Pulsar</option>
+</select>
+<button id="load">載入圖案</button>
+</div>
+</main>
+<script>
+const canvas=document.getElementById('game');
+const ctx=canvas.getContext('2d');
+const cols=60,rows=40,cell=10;
+let grid=Array.from({length:rows},()=>Array(cols).fill(0));
+let generation=0,running=false,timer=null,speed=8;
+const $=id=>document.getElementById(id);
+function update(){
+$('generation').textContent=generation;
+$('population').textContent=grid.flat().reduce((a,b)=>a+b,0);
+$('status').textContent=running?'運行中':'暫停';
+$('play').textContent=running?'⏸ 暫停':'▶ 播放';
+draw();
+}
+function draw(){
+ctx.clearRect(0,0,600,400);
+ctx.strokeStyle='#142b46';ctx.lineWidth=.5;
+for(let x=0;x<=600;x+=cell){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,400);ctx.stroke()}
+for(let y=0;y<=400;y+=cell){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(600,y);ctx.stroke()}
+for(let y=0;y<rows;y++)for(let x=0;x<cols;x++)if(grid[y][x]){
+ctx.fillStyle='#22d3ee';
+ctx.shadowColor='#22d3ee';ctx.shadowBlur=7;
+ctx.fillRect(x*cell+1,y*cell+1,8,8);
+}
+ctx.shadowBlur=0;
+}
+function step(){
+let next=grid.map((row,y)=>row.map((v,x)=>{
+let n=0;
+for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+if(dx||dy)n+=grid[(y+dy+rows)%rows][(x+dx+cols)%cols];
+}
+return n===3||(v&&n===2)?1:0;
+}));
+grid=next;generation++;update();
+}
+function pause(){running=false;clearInterval(timer);timer=null;update();}
+function play(){if(running){pause();return}running=true;timer=setInterval(step,1000/speed);update();}
+function randomize(){pause();generation=0;grid=grid.map(row=>row.map(()=>Math.random()<.27?1:0));update();}
+function clear(){pause();generation=0;grid=grid.map(row=>row.map(()=>0));update();}
+function pattern(name){
+clear();
+let points=[];
+if(name==='glider')points=[[1,0],[2,1],[0,2],[1,2],[2,2]];
+if(name==='pulsar'){
+let base=[2,3,4,8,9,10];
+for(let a of base)for(let b of [0,5,7,12]){points.push([a,b],[b,a],[14-a,b],[b,14-a]);}
+}
+let cx=Math.floor(cols/2)-7,cy=Math.floor(rows/2)-7;
+points.forEach(([x,y])=>{let px=cx+x,py=cy+y;if(grid[py]&&grid[py][px]!==undefined)grid[py][px]=1});
+update();
+}
+canvas.addEventListener('pointerdown',e=>{
+const r=canvas.getBoundingClientRect();
+const x=Math.floor((e.clientX-r.left)/r.width*cols);
+const y=Math.floor((e.clientY-r.top)/r.height*rows);
+if(x>=0&&x<cols&&y>=0&&y<rows){grid[y][x]^=1;update()}
+});
+$('play').onclick=play;
+$('step').onclick=()=>{pause();step()};
+$('random').onclick=randomize;
+$('clear').onclick=clear;
+$('load').onclick=()=>{if($('pattern').value)pattern($('pattern').value)};
+$('speed').oninput=e=>{
+speed=+e.target.value;
+$('speedValue').textContent=speed+' 世代/秒';
+if(running){clearInterval(timer);timer=setInterval(step,1000/speed)}
+};
+update();
+</script>
+</body>
+</html>

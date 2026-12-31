@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>音樂節拍器</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#050b1d;--cy:#22d3ee;--panel:#0b1633;--line:#1e3a5f}
+body{background:var(--bg);color:#dbeafe;font-family:"Noto Sans TC",system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:16px;background:radial-gradient(ellipse at 50% -20%,#0e2a52 0%,#050b1d 60%)}
+h1{color:var(--cy);font-size:1.6rem;letter-spacing:.15em;margin:8px 0 4px;text-shadow:0 0 20px #22d3ee66}
+.sub{color:#7dd3fc88;font-size:.85rem;margin-bottom:16px}
+.app{width:100%;max-width:520px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 0 40px #0891b222}
+.bpm-row{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.bpm-val{font-size:2.6rem;font-weight:700;color:var(--cy);min-width:4.5ch;text-align:center;text-shadow:0 0 14px #22d3ee88;font-variant-numeric:tabular-nums}
+.bpm-lab{text-align:center;color:#93c5fd;font-size:.8rem;letter-spacing:.2em}
+#bpmInput{width:5.5rem;min-height:44px;background:#050b1d;border:1px solid var(--line);border-radius:8px;color:var(--cy);font-size:1.2rem;text-align:center;font-weight:700}
+#bpmInput:focus{outline:2px solid var(--cy)}
+input[type=range]{width:100%;min-height:44px;accent-color:var(--cy);cursor:pointer}
+.dots{display:flex;justify-content:center;gap:14px;margin:18px 0;min-height:28px;flex-wrap:wrap}
+.dot{width:18px;height:18px;border-radius:50%;background:#1e3a5f;border:1px solid #2b4a77;transition:background .05s,box-shadow .05s,transform .05s}
+.dot.accent{width:22px;height:22px}
+.dot.on{background:var(--cy);box-shadow:0 0 16px var(--cy);transform:scale(1.25)}
+.dot.on.accent{background:#fbbf24;box-shadow:0 0 16px #fbbf24}
+.ctrl{display:flex;gap:10px;margin-bottom:14px}
+button{min-height:48px;min-width:48px;border:none;border-radius:10px;background:#12224a;color:#dbeafe;font-size:1rem;font-family:inherit;cursor:pointer;border:1px solid var(--line);transition:.15s;padding:0 14px;touch-action:manipulation}
+button:active{transform:scale(.96)}
+button:hover{border-color:var(--cy)}
+#btnPlay{flex:1;background:linear-gradient(135deg,#0e7490,#155e75);color:#fff;font-weight:700;font-size:1.1rem;letter-spacing:.2em;border-color:#0891b2}
+#btnPlay.running{background:linear-gradient(135deg,#b45309,#92400e);border-color:#f59e0b}
+#btnTap{flex:1}
+.sec{margin:12px 0}
+.sec-t{color:#7dd3fc;font-size:.8rem;letter-spacing:.15em;margin-bottom:8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chips button{padding:6px 12px;font-size:.95rem}
+.chips button.sel{background:var(--cy);color:#050b1d;font-weight:700;border-color:var(--cy);box-shadow:0 0 12px #22d3ee66}
+.foot{margin-top:14px;text-align:center;color:#475f8a;font-size:.75rem}
+@media(min-width:600px){.app{padding:28px}}
+</style>
+</head>
+<body>
+<h1>♪ 音樂節拍器</h1>
+<p class="sub">METRONOME · 40–208 BPM</p>
+<div class="app">
+  <div class="bpm-lab">每分鐘拍數 BPM</div>
+  <div class="bpm-row">
+    <div class="bpm-val" id="bpmDisp">120</div>
+    <input type="number" id="bpmInput" min="40" max="208" value="120" inputmode="numeric" aria-label="BPM 輸入">
+  </div>
+  <input type="range" id="bpmSlider" min="40" max="208" value="120" aria-label="BPM 滑桿">
+
+  <div class="dots" id="dots"></div>
+
+  <div class="ctrl">
+    <button id="btnPlay">▶ 開始</button>
+    <button id="btnTap">👆 Tap 測速</button>
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">拍號</div>
+    <div class="chips" id="sigSel">
+      <button data-beats="2" class="sel">2/4</button>
+      <button data-beats="3">3/4</button>
+      <button data-beats="4">4/4</button>
+      <button data-beats="6" data-six="1">6/8</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">常用速度標記</div>
+    <div class="chips" id="markSel">
+      <button data-bpm="50">Largo 50</button>
+      <button data-bpm="76">Adante 76</button>
+      <button data-bpm="104">Moderato 104</button>
+      <button data-bpm="132">Allegro 132</button>
+      <button data-bpm="180">Presto 180</button>
+    </div>
+  </div>
+  <div class="foot">金色點為重拍 · 建議配戴耳機</div>
+</div>
+
+<script>
+"use strict";
+let bpm=120, beats=2, isSix=false;
+let playing=false, nextNote=0, currentBeat=0, timer=null;
+let ac=null;
+const $=id=>document.getElementById(id);
+const slider=$("bpmSlider"), input=$("bpmInput"), disp=$("bpmDisp"),
+      btnPlay=$("btnPlay"), btnTap=$("btnTap"), dotsEl=$("dots");
+
+function setBpm(v,from){
+  v=Math.max(40,Math.min(208,Math.round(v)));
+  bpm=v; disp.textContent=v;
+  if(from!=="slider") slider.value=v;
+  if(from!=="input") input.value=v;
+}
+slider.addEventListener("input",()=>setBpm(+slider.value,"slider"));
+input.addEventListener("change",()=>setBpm(+input.value||120,"input"));
+
+$("sigSel").addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b)return;
+  document.querySelectorAll("#sigSel button").forEach(x=>x.classList.remove("sel"));
+  b.classList.add("sel");
+  beats=+b.dataset.beats; isSix=!!b.dataset.six;
+  buildDots();
+  if(playing)currentBeat=0;
+});
+$("markSel").addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b)return;
+  setBpm(+b.dataset.bpm);
+});
+
+function buildDots(){
+  dotsEl.innerHTML="";
+  for(let i=0;i<beats;i++){
+    const d=document.createElement("div");
+    d.className="dot"+(i===0?" accent":"");
+    dotsEl.appendChild(d);
+  }
+}
+buildDots();
+
+function flash(i){
+  [...dotsEl.children].forEach((d,j)=>d.classList.toggle("on",j===i));
+}
+
+function ensureAC(){ if(!ac) ac=new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==="suspended")ac.resume(); return ac; }
+
+function click(time,accent){
+  const ctx=ensureAC(), o=ctx.createOscillator(), g=ctx.createGain();
+  o.frequency.value=accent?1600:900;
+  o.type="sine";
+  g.gain.setValueAtTime(0.001,time);
+  g.gain.exponentialRampToValueAtTime(accent?0.9:0.55,time+0.002);
+  g.gain.exponentialRampToValueAtTime(0.001,time+0.06);
+  o.connect(g).connect(ctx.destination);
+  o.start(time); o.stop(time+0.08);
+}
+
+const LOOKAHEAD=0.1, INTERVAL=25;
+function schedule(){
+  const dur=60/bpm/(isSix?2:1);
+  while(nextNote<ac.currentTime+LOOKAHEAD){
+    click(nextNote, currentBeat===0);
+    const b=currentBeat;
+    setTimeout(()=>{if(playing)flash(b);},Math.max(0,(nextNote-ac.currentTime)*1000));
+    nextNote+=dur;
+    currentBeat=(currentBeat+1)%beats;
+  }
+}
+
+function start(){
+  ensureAC();
+  playing=true; currentBeat=0; nextNote=ac.currentTime+0.05;
+  timer=setInterval(schedule,INTERVAL);
+  btnPlay.textContent="■ 停止"; btnPlay.classList.add("running");
+}
+function stop(){
+  playing=false; clearInterval(timer);
+  btnPlay.textContent="▶ 開始"; btnPlay.classList.remove("running");
+  flash(-1);
+}
+btnPlay.addEventListener("click",()=>playing?stop():start());
+
+let taps=[];
+btnTap.addEventListener("click",()=>{
+  const now=performance.now();
+  taps=taps.filter(t=>now-t<2500);
+  taps.push(now);
+  if(taps.length>=2){
+    const avg=(taps[taps.length-1]-taps[0])/(taps.length-1);
+    setBpm(60000/avg);
+  }
+});
+
+document.addEventListener("keydown",e=>{
+  if(e.code==="Space"&&e.target.tagName!=="INPUT"){e.preventDefault();btnPlay.click();}
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>掃雷</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#2b2b2b;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;color:#eee;padding:10px}
+h1{font-size:20px;margin:0 0 10px}
+#bar{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-variant-numeric:tabular-nums}
+#bar div{background:#1a1a1a;padding:6px 10px;border-radius:6px;font-size:16px;min-width:64px;text-align:center}
+button{font:inherit;padding:6px 14px;border:0;border-radius:6px;background:#4a90d9;color:#fff;cursor:pointer;font-size:16px;min-height:44px}
+button:active{background:#357ab8}
+#board{display:grid;grid-template-columns:repeat(9,1fr);gap:3px;background:#444;padding:4px;border-radius:8px;width:min(92vw,420px);aspect-ratio:1}
+.cell{display:flex;align-items:center;justify-content:center;border-radius:4px;background:#7a7a7a;font-weight:700;font-size:clamp(14px,4.5vw,22px);cursor:pointer;touch-action:none}
+.cell:active{filter:brightness(.9)}
+.cell.open{background:#d8d8d8;cursor:default}
+.cell.flag{background:#b07a3a;color:#fff}
+.cell.mine{background:#d94a4a}
+.n1{color:#1e5fd0}.n2{color:#1d8a3a}.n3{color:#d03a3a}.n4{color:#6a1b9a}
+.n5{color:#b8860b}.n6{color:#00838f}.n7{color:#333}.n8{color:#777}
+#msg{margin-top:12px;font-size:18px;min-height:26px;font-weight:700}
+</style>
+</head>
+<body>
+<h1>掃雷</h1>
+<div id="bar">
+  <div id="mines">💣 10</div>
+  <div id="time">⏱ 0</div>
+  <button id="reset">重新開始</button>
+</div>
+<div id="board"></div>
+<div id="msg"></div>
+<script>
+const N=9,M=10;
+const board=document.getElementById('board'),msg=document.getElementById('msg');
+const minesEl=document.getElementById('mines'),timeEl=document.getElementById('time');
+let cells,started,over,timer,flags,opened,sec;
+function init(){
+  clearInterval(timer);timer=null;
+  started=false;over=false;flags=0;opened=0;sec=0;
+  msg.textContent='';minesEl.textContent='💣 '+M;timeEl.textContent='⏱ 0';
+  board.innerHTML='';
+  cells=[];
+  for(let i=0;i<N*N;i++){
+    const el=document.createElement('div');
+    el.className='cell';
+    el.dataset.i=i;
+    board.appendChild(el);
+    cells.push({el,mine:false,open:false,flag:false,adj:0});
+  }
+  let placed=0;
+  while(placed<M){
+    const i=Math.floor(Math.random()*N*N);
+    if(!cells[i].mine){cells[i].mine=true;placed++;}
+  }
+  for(let i=0;i<N*N;i++){
+    const x=i%N,y=(i/N)|0;
+    let c=0;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+      if(!dx&&!dy)continue;
+      const nx=x+dx,ny=y+dy;
+      if(nx>=0&&nx<N&&ny>=0&&ny<N&&cells[ny*N+nx].mine)c++;
+    }
+    cells[i].adj=c;
+  }
+}
+function startTimer(){
+  started=true;
+  timer=setInterval(()=>{sec++;timeEl.textContent='⏱ '+sec;},1000);
+}
+function openCell(i){
+  const c=cells[i];
+  if(c.open||c.flag)return;
+  c.open=true;c.el.classList.add('open');
+  opened++;
+  if(c.mine){c.el.classList.add('mine');c.el.textContent='💣';return;}
+  if(c.adj>0){c.el.textContent=c.adj;c.el.classList.add('n'+c.adj);}
+  else{
+    const x=i%N,y=(i/N)|0;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+      if(!dx&&!dy)continue;
+      const nx=x+dx,ny=y+dy;
+      if(nx>=0&&nx<N&&ny>=0&&ny<N)openCell(ny*N+nx);
+    }
+  }
+}
+function reveal(i){
+  if(over)return;
+  const c=cells[i];
+  if(c.flag)return;
+  if(!started)startTimer();
+  if(c.mine){
+    c.el.classList.add('open','mine');c.el.textContent='💣';
+    over=true;clearInterval(timer);
+    for(let j=0;j<N*N;j++){
+      const d=cells[j];
+      if(d.mine&&!d.open){d.el.classList.add('open','mine');d.el.textContent='💣';}
+    }
+    msg.textContent='💥 踩到地雷！遊戲結束';
+    return;
+  }
+  openCell(i);
+  if(opened===N*N-M){
+    over=true;clearInterval(timer);
+    for(let j=0;j<N*N;j++){
+      const d=cells[j];
+      if(d.mine&&!d.flag){d.flag=true;d.el.classList.add('flag');d.el.textContent='🚩';}
+    }
+    msg.textContent='🎉 恭喜過關！';
+  }
+}
+function toggleFlag(i){
+  if(over)return;
+  const c=cells[i];
+  if(c.open)return;
+  if(!started)startTimer();
+  if(c.flag){
+    c.flag=false;flags--;c.el.classList.remove('flag');c.el.textContent='';
+  }else{
+    if(flags>=M)return;
+    c.flag=true;flags++;c.el.classList.add('flag');c.el.textContent='🚩';
+  }
+  minesEl.textContent='💣 '+(M-flags);
+}
+let longTimer=null,longFired=false,downIdx=-1;
+board.addEventListener('contextmenu',e=>e.preventDefault());
+board.addEventListener('pointerdown',e=>{
+  const el=e.target.closest('.cell');
+  if(!el)return;
+  downIdx=+el.dataset.i;longFired=false;
+  if(e.button===2){toggleFlag(downIdx);longFired=true;return;}
+  longTimer=setTimeout(()=>{
+    longFired=true;toggleFlag(downIdx);
+  },450);
+});
+board.addEventListener('pointerup',e=>{
+  clearTimeout(longTimer);
+  const el=e.target.closest('.cell');
+  if(!el)return;
+  const i=+el.dataset.i;
+  if(i===downIdx&&!longFired&&e.button===0)reveal(i);
+  downIdx=-1;
+});
+board.addEventListener('pointercancel',()=>{clearTimeout(longTimer);downIdx=-1;});
+board.addEventListener('pointermove',e=>{
+  if(downIdx<0)return;
+  const el=e.target.closest('.cell');
+  if(!el||+el.dataset.i!==downIdx)clearTimeout(longTimer);
+});
+document.getElementById('reset').addEventListener('click',init);
+init();
+</script>
+</body>
+</html>

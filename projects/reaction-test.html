@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>反應速度測試</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;background:radial-gradient(circle at 25% 15%,#0a2f6b,#030a1a 65%);font-family:"Noto Sans TC",system-ui,sans-serif;color:#dbeafe}
+.wrap{width:100%;max-width:560px;background:rgba(9,28,66,.6);border:1px solid #1e4b8f;border-radius:18px;padding:clamp(18px,5vw,36px);box-shadow:0 0 45px rgba(30,100,220,.3);backdrop-filter:blur(8px);text-align:center}
+h1{font-size:clamp(1.4rem,5vw,2.1rem);letter-spacing:3px;background:linear-gradient(90deg,#4facfe,#00f2fe);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+#box{margin:22px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;height:clamp(170px,42vw,230px);border:2px solid #2f6fd0;border-radius:14px;background:linear-gradient(145deg,#0b2148,#123a75);cursor:pointer;user-select:none;transition:.12s}
+#box.go{background:linear-gradient(145deg,#0e7a3c,#1ab865);border-color:#3ddc84;box-shadow:0 0 30px rgba(40,220,130,.5)}
+#box.bad{background:linear-gradient(145deg,#7d2020,#c03636);border-color:#ff7b7b}
+.big{font-size:clamp(1.1rem,4.5vw,1.5rem);font-weight:700}
+.sub{font-size:.88rem;opacity:.85}
+#ms{font-size:clamp(2.2rem,10vw,3.6rem);font-weight:800;color:#4facfe;line-height:1}
+.stats{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.card{flex:1;min-width:100px;background:rgba(14,42,96,.65);border:1px solid #1e4b8f;border-radius:10px;padding:10px}
+.card b{display:block;font-size:1.25rem;color:#00f2fe}
+.card span{font-size:.75rem;opacity:.8}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>反應速度測試</h1>
+<div id="box"><div class="big" id="t">點擊開始</div><div class="sub" id="s">出現綠色時立刻點擊</div></div>
+<div id="ms">--</div>
+<div class="stats">
+<div class="card"><b id="best">--</b><span>最佳紀錄 (ms)</span></div>
+<div class="card"><b id="avg">--</b><span>平均 (ms)</span></div>
+<div class="card"><b id="n">0</b><span>測試次數</span></div>
+</div>
+</div>
+<script>
+const $=id=>document.getElementById(id),box=$('box'),t=$('t'),s=$('s'),ms=$('ms');
+let st='idle',start=0,tm=null,times=[],best=null;
+box.onclick=()=>{
+ if(st==='idle'||st==='done'){
+  st='wait';box.className='';t.textContent='請等待…';s.textContent='變綠的瞬間立刻點擊';ms.textContent='--';
+  tm=setTimeout(()=>{st='go';box.className='go';t.textContent='現在！';s.textContent='快點！';start=performance.now();},2000+Math.random()*3000);
+ }else if(st==='wait'){
+  clearTimeout(tm);st='done';box.className='bad';t.textContent='太早了！';s.textContent='請等畫面變綠再點擊';
+ }else{
+  const r=Math.round(performance.now()-start);times.push(r);
+  if(best===null||r<best){best=r;$('best').textContent=best;}
+  $('avg').textContent=Math.round(times.reduce((a,b)=>a+b)/times.length);
+  $('n').textContent=times.length;
+  ms.textContent=r+' ms';st='done';box.className='';
+  t.textContent='再試一次';s.textContent=r<250?'超快！':'點擊重新開始';
+ }
+};
+</script>
+</body>
+</html>

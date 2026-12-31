@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2048 數字合併</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#10182b;color:#f1f5f9;font-family:Arial,"Microsoft JhengHei",sans-serif;display:flex;justify-content:center;align-items:center;padding:20px}
+.game{width:100%;max-width:460px}
+h1{text-align:center;color:#22d3ee;font-size:32px;margin:0 0 8px}
+.sub{text-align:center;color:#94a3b8;margin-bottom:24px}
+.info{display:flex;justify-content:space-between;gap:12px;margin-bottom:16px}
+.score{flex:1;background:#1e293b;border-radius:12px;padding:12px;text-align:center}
+.score small{display:block;color:#94a3b8;margin-bottom:5px}
+.score strong{font-size:24px;color:#22d3ee}
+.actions{display:flex;gap:10px;margin-bottom:16px}
+button{min-height:46px;border:0;border-radius:10px;padding:10px 16px;font-size:15px;font-weight:bold;cursor:pointer;background:#164e63;color:#67e8f9;touch-action:manipulation}
+button:active{transform:scale(.97)}
+#restart{flex:1;background:#0891b2;color:white}
+#undo{background:#334155;color:white}
+.board{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;padding:10px;background:#1e293b;border-radius:14px;touch-action:none;user-select:none}
+.cell{aspect-ratio:1;background:#334155;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:clamp(20px,7vw,34px);font-weight:bold;color:#f8fafc}
+.v2{background:#e2e8f0;color:#334155}
+.v4{background:#cbd5e1;color:#334155}
+.v8{background:#fbbf24;color:#422006}
+.v16{background:#fb923c}
+.v32{background:#f97316}
+.v64{background:#ef4444}
+.v128{background:#d946ef;font-size:clamp(17px,5vw,28px)}
+.v256{background:#a855f7;font-size:clamp(17px,5vw,28px)}
+.v512{background:#8b5cf6;font-size:clamp(17px,5vw,28px)}
+.v1024{background:#2563eb;font-size:clamp(15px,4.5vw,25px)}
+.v2048{background:#22d3ee;color:#083344;font-size:clamp(15px,4.5vw,25px)}
+.hint{text-align:center;color:#94a3b8;font-size:13px;margin:17px 0}
+.message{text-align:center;color:#fbbf24;font-size:19px;font-weight:bold;min-height:28px}
+</style>
+</head>
+<body>
+<main class="game">
+<h1>2048 數字合併</h1>
+<div class="sub">合併數字，挑戰 2048！</div>
+<div class="info">
+<div class="score"><small>目前分數</small><strong id="score">0</strong></div>
+<div class="score"><small>最高分數</small><strong id="best">0</strong></div>
+</div>
+<div class="actions">
+<button id="restart">↻ 重新開始</button>
+<button id="undo">↶ 復原</button>
+</div>
+<div class="board" id="board"></div>
+<div class="hint">使用鍵盤方向鍵或在棋盤上滑動來移動數字</div>
+<div class="message" id="message"></div>
+</main>
+<script>
+const board=document.getElementById('board');
+const scoreEl=document.getElementById('score');
+const bestEl=document.getElementById('best');
+const message=document.getElementById('message');
+let grid,score=0,best=Number(localStorage.getItem('2048best'))||0,previous=null,over=false;
+function empty(){return Array.from({length:4},()=>Array(4).fill(0))}
+function render(){
+ board.innerHTML='';
+ grid.flat().forEach(n=>{
+  const cell=document.createElement('div');
+  cell.className='cell'+(n?' v'+n:'');
+  cell.textContent=n||'';
+  board.appendChild(cell);
+ });
+ scoreEl.textContent=score;
+ bestEl.textContent=best;
+}
+function addTile(){
+ let spaces=[];
+ grid.forEach((row,r)=>row.forEach((v,c)=>{if(!v)spaces.push([r,c])}));
+ if(!spaces.length)return;
+ const [r,c]=spaces[Math.floor(Math.random()*spaces.length)];
+ grid[r][c]=Math.random()<.9?2:4;
+}
+function save(){previous={grid:grid.map(r=>[...r]),score}}
+function start(){
+ grid=empty();score=0;over=false;previous=null;
+ message.textContent='';
+ addTile();addTile();render();
+}
+function move(dir){
+ if(over)return;
+ const old=grid.map(r=>[...r]);
+ let gained=0;
+ for(let i=0;i<4;i++){
+  let line=Array.from({length:4},(_,j)=>{
+   let r=dir==='up'?j:dir==='down'?3-j:i;
+   let c=dir==='left'?j:dir==='right'?3-j:i;
+   return grid[r][c];
+  });
+  let nums=line.filter(Boolean),merged=[];
+  for(let j=0;j<nums.length;j++){
+   if(nums[j]===nums[j+1]){
+    merged.push(nums[j]*2);gained+=nums[j]*2;j++;
+   }else merged.push(nums[j]);
+  }
+  while(merged.length<4)merged.push(0);
+  merged.forEach((v,j)=>{
+   let r=dir==='up'?j:dir==='down'?3-j:i;
+   let c=dir==='left'?j:dir==='right'?3-j:i;
+   grid[r][c]=v;
+  });
+ }
+ if(JSON.stringify(old)===JSON.stringify(grid))return;
+ previous={grid:old,score}; // 小妹驗收修正:復原須存移動前狀態
+ score+=gained;
+ if(score>best){best=score;localStorage.setItem('2048best',best)}
+ addTile();
+ if(grid.flat().includes(2048)){
+  message.textContent='🎉 恭喜！成功合成 2048！';
+ }
+ over=!canMove();
+ if(over)message.textContent='遊戲結束！再挑戰一次吧！';
+ render();
+}
+function canMove(){
+ if(grid.flat().includes(0))return true;
+ for(let r=0;r<4;r++)for(let c=0;c<4;c++){
+  if(c<3&&grid[r][c]===grid[r][c+1])return true;
+  if(r<3&&grid[r][c]===grid[r+1][c])return true;
+ }
+ return false;
+}
+document.addEventListener('keydown',e=>{
+ const dirs={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
+ if(dirs[e.key]){e.preventDefault();move(dirs[e.key])}
+});
+let sx=0,sy=0;
+board.addEventListener('touchstart',e=>{
+ sx=e.touches[0].clientX;sy=e.touches[0].clientY;
+},{passive:true});
+board.addEventListener('touchend',e=>{
+ const dx=e.changedTouches[0].clientX-sx;
+ const dy=e.changedTouches[0].clientY-sy;
+ if(Math.max(Math.abs(dx),Math.abs(dy))<25)return;
+ move(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'));
+},{passive:true});
+document.getElementById('restart').onclick=()=>{
+ if(confirm('確定要重新開始遊戲嗎？'))start();
+};
+document.getElementById('undo').onclick=()=>{
+ if(!previous)return;
+ grid=previous.grid;score=previous.score;
+ previous=null;over=false;message.textContent='';
+ render();
+};
+start();
+</script>
+</body>
+</html>

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JSON 格式化工具</title>
+<style>
+  :root { color-scheme: dark; --bg:#050b1d; --panel:#0b1530; --line:#1d3357; --cyan:#22d3ee; --text:#e2e8f0; --muted:#94a3b8; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; color:var(--text); background:var(--bg); font-family:system-ui,-apple-system,"Noto Sans TC","Microsoft JhengHei",sans-serif; padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom)); }
+  main { max-width:1200px; margin:0 auto; }
+  h1 { margin:8px 0 4px; color:var(--cyan); font-size:clamp(1.5rem,4vw,2.1rem); text-shadow:0 0 18px #22d3ee66; }
+  p { margin:0 0 16px; color:var(--muted); }
+  .bar { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:12px; }
+  button { min-height:44px; min-width:88px; padding:0 18px; cursor:pointer; font:inherit; font-weight:600; color:var(--cyan); background:var(--panel); border:1px solid var(--cyan); border-radius:10px; }
+  button:hover { box-shadow:0 0 14px #22d3ee55; }
+  button.primary { background:var(--cyan); color:var(--bg); }
+  button:disabled { opacity:.4; cursor:not-allowed; box-shadow:none; }
+  button:focus-visible, textarea:focus-visible { outline:3px solid #a5f3fc; outline-offset:2px; }
+  #msg { min-height:44px; margin-bottom:12px; padding:10px 14px; border:1px solid var(--line); border-radius:10px; background:var(--panel); overflow-wrap:anywhere; }
+  #msg.ok { border-color:var(--cyan); color:var(--cyan); }
+  #msg.err { border-color:#fb7185; color:#fda4af; }
+  .grid { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; }
+  label { display:block; margin-bottom:6px; font-weight:600; }
+  textarea { width:100%; height:42vh; min-height:220px; padding:12px; resize:vertical; font:16px/1.5 ui-monospace,Consolas,Menlo,monospace; tab-size:2; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:12px; }
+  .stats { margin-top:6px; font-size:.875rem; color:var(--muted); }
+  @media (min-width:800px) { .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } textarea { height:60vh; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>{ } JSON 格式化工具</h1>
+  <p>貼上 JSON，即可格式化、壓縮與檢查錯誤。資料只在您的瀏覽器中處理。</p>
+  <div class="bar">
+    <button class="primary" id="format">格式化</button>
+    <button id="minify">壓縮</button>
+    <button id="copy" disabled>複製結果</button>
+    <button id="sample">範例 JSON</button>
+    <button id="clear">清除</button>
+  </div>
+  <div id="msg" role="status" aria-live="polite">等待輸入…</div>
+  <div class="grid">
+    <section>
+      <label for="input">輸入</label>
+      <textarea id="input" spellcheck="false" placeholder='例如：{"name":"小明"}'></textarea>
+      <div class="stats" id="inStats"></div>
+    </section>
+    <section>
+      <label for="output">結果</label>
+      <textarea id="output" spellcheck="false" readonly></textarea>
+      <div class="stats" id="outStats"></div>
+    </section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const input = $('input'), output = $('output'), msg = $('msg'), copyBtn = $('copy');
+function scan(s) {
+  let i = 0;
+  const tokens = [];
+  const fail = (message, pos = i) => { throw { message, pos }; };
+  const ws = () => { while (i < s.length && ' \t\r\n'.includes(s[i])) i++; };
+  const push = () => tokens.push(s[i++]);
+  function string() {
+    const start = i++;
+    while (i < s.length) {
+      const c = s[i];
+      if (c === '"') return tokens.push(s.slice(start, ++i));
+      if (c < ' ') fail('字串中不可直接換行或包含控制字元');
+      if (c === '\\') {
+        const m = /^\\(["\\\/bfnrt]|u[0-9a-fA-F]{4})/.exec(s.slice(i, i + 6));
+        if (!m) fail('無效的跳脫字元');
+        i += m[0].length;
+      } else i++;
+    }
+    fail('字串缺少結束的雙引號', start);
+  }
+  function value(depth) {
+    ws();
+    if (depth > 500) fail('巢狀層數超過 500 層');
+    if (i >= s.length) fail('內容不完整，缺少值');
+    const c = s[i];
+    if (c === '"') return string();
+    if (c !== '{' && c !== '[') {
+      const re = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null/y;
+      re.lastIndex = i;
+      const m = re.exec(s);
+      if (!m) fail(c === "'" ? '字串必須使用雙引號' : '無效的值');
+      i = re.lastIndex;
+      return tokens.push(m[0]);
+    }
+    const close = c === '{' ? '}' : ']';
+    push(); ws();
+    if (s[i] === close) return push();
+    while (true) {
+      if (c === '{') {
+        ws();
+        if (s[i] !== '"') fail('物件的鍵必須是雙引號字串');
+        string(); ws();
+        if (s[i] !== ':') fail('鍵的後面缺少冒號 :');
+        push();
+      }
+      value(depth + 1); ws();
+      if (s[i] === close) return push();
+      if (s[i] !== ',') fail('缺少逗號 , 或 ' + close);
+      const comma = i;
+      push(); ws();
+      if (s[i] === close) fail('最後一個項目後面多了逗號', comma);
+    }
+  }
+  value(0); ws();
+  if (i < s.length) fail('JSON 結束後還有多餘內容');
+  return tokens;
+}
+function pretty(tokens) {
+  let level = 0;
+  const nl = () => '\n' + '  '.repeat(level);
+  return tokens.map((t, k) => {
+    if (t === '{' || t === '[') {
+      if (tokens[k + 1] === '}' || tokens[k + 1] === ']') return t;
+      level++;
+      return t + nl();
+    }
+    if (t === '}' || t === ']') {
+      if (tokens[k - 1] === '{' || tokens[k - 1] === '[') return t;
+      level--;
+      return nl() + t;
+    }
+    return t === ',' ? t + nl() : t === ':' ? ': ' : t;
+  }).join('');
+}
+function stats(el, text) {
+  const chars = [...text].length;
+  const solid = [...text.replace(/\s/g, '')].length;
+  const lines = text ? text.split('\n').length : 0;
+  const bytes = new TextEncoder().encode(text).length;
+  el.textContent = '字元 ' + chars + '｜不含空白 ' + solid + '｜行數 ' + lines + '｜' + bytes + ' 位元組';
+}
+function show(text, type) { msg.textContent = text; msg.className = type || ''; }
+function setOutput(text) {
+  output.value = text;
+  copyBtn.disabled = !text;
+  stats($('outStats'), text);
+}
+function run(minify) {
+  const source = input.value;
+  setOutput('');
+  if (!source.trim()) return show('請先貼上 JSON 內容', 'err');
+  try {
+    const tokens = scan(source);
+    setOutput(minify ? tokens.join('') : pretty(tokens));
+    show(minify ? '✓ 壓縮完成' : '✓ 格式化完成', 'ok');
+  } catch (e) {
+    if (e.pos === undefined) return show('處理失敗：內容可能過大', 'err');
+    const before = source.slice(0, e.pos).split('\n');
+    const col = [...before[before.length - 1]].length + 1;
+    show('✗ 第 ' + before.length + ' 行，第 ' + col + ' 列：' + e.message, 'err');
+    input.focus();
+    input.setSelectionRange(e.pos, Math.min(e.pos + 1, source.length));
+  }
+}
+function reset(text) {
+  input.value = text;
+  stats($('inStats'), text);
+  setOutput('');
+  show(text ? '已載入內容，請選擇格式化或壓縮' : '等待輸入…');
+}
+$('format').onclick = () => run(false);
+$('minify').onclick = () => run(true);
+$('clear').onclick = () => { reset(''); input.focus(); };
+$('sample').onclick = () => reset('{"專案":"JSON 格式化工具","版本":1.0,"啟用":true,"標籤":["前端","工具"],"作者":{"姓名":"小明","信箱":null},"大整數":9007199254740993}');
+input.oninput = () => {
+  stats($('inStats'), input.value);
+  setOutput('');
+  show(input.value ? '內容已變更' : '等待輸入…');
+};
+copyBtn.onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(output.value);
+    show('✓ 已複製結果', 'ok');
+  } catch {
+    output.select();
+    if (document.execCommand('copy')) show('✓ 已複製結果', 'ok');
+    else show('無法自動複製，請長按或按 Ctrl/⌘ + C', 'err');
+  }
+};
+stats($('inStats'), '');
+setOutput('');
+</script>
+</body>
+</html>

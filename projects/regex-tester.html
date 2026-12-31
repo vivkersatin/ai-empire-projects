@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>正規表達式測試器</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f5f7;--card:#fff;--fg:#1d2330;--muted:#646c7a;--line:#cdd2da;--accent:#2563eb;--m1:#fde68a;--m2:#a7f3d0;--err:#b91c1c;--errbg:#fee2e2}
+@media(prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b2029;--fg:#e8eaf0;--muted:#9aa3b2;--line:#343b48;--accent:#60a5fa;--m1:#854d0e;--m2:#065f46;--err:#fecaca;--errbg:#531c1c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,"PingFang TC","Microsoft JhengHei",sans-serif}
+main{max-width:1100px;margin:auto;padding:16px;display:grid;gap:14px}
+h1{margin:0;font-size:1.5rem}
+h2{margin:0 0 8px;font-size:1.05rem}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+label{display:block;font-weight:600;margin-bottom:4px}
+input[type=text],textarea{width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:10px;font:16px/1.6 ui-monospace,Consolas,monospace}
+input[type=text]{min-height:44px}
+textarea{min-height:140px;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button,.flag{min-height:44px;min-width:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);font:inherit;cursor:pointer}
+.flag{display:flex;align-items:center;gap:6px;margin:0;font-weight:400}
+.flag:has(:checked){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.flag input{width:18px;height:18px}
+button:hover{border-color:var(--accent)}
+#error{display:none;margin-top:10px;padding:10px;border-radius:8px;background:var(--errbg);color:var(--err);overflow-wrap:anywhere}
+#preview{white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,Consolas,monospace;max-height:320px;overflow:auto}
+mark{background:var(--m1);color:inherit;border-radius:3px}
+mark.alt{background:var(--m2)}
+mark.empty{border-left:3px solid var(--accent);background:none}
+#status{color:var(--muted)}
+#list{list-style:none;margin:0;padding:0;max-height:420px;overflow:auto}
+#list li{border-top:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
+code{font-family:ui-monospace,Consolas,monospace;white-space:pre-wrap}
+.group{margin-left:16px;color:var(--muted)}
+@media(min-width:800px){.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}}
+.cols{display:grid;gap:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1>正規表達式測試器</h1>
+  <section>
+    <label for="pattern">正規表達式（不需加前後的 /）</label>
+    <input type="text" id="pattern" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例如：\d+">
+    <div class="row" id="flags"></div>
+    <div id="error" role="alert"></div>
+    <div class="row">
+      <button type="button" data-ex="0">範例：Email</button>
+      <button type="button" data-ex="1">範例：日期</button>
+      <button type="button" data-ex="2">範例：手機號碼</button>
+      <button type="button" id="clear">清除</button>
+    </div>
+  </section>
+  <section>
+    <label for="text">測試文字</label>
+    <textarea id="text" spellcheck="false" placeholder="在這裡輸入要測試的文字"></textarea>
+  </section>
+  <div class="cols">
+    <section>
+      <h2>高亮結果</h2>
+      <div id="preview"></div>
+    </section>
+    <section>
+      <h2>符合清單</h2>
+      <div id="status" aria-live="polite"></div>
+      <ol id="list"></ol>
+    </section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const FLAGS = { g: "全域", i: "忽略大小寫", m: "多行", s: "點含換行", u: "Unicode", y: "黏著" };
+const EXAMPLES = [
+  ["([\\w.+-]+)@([\\w-]+(?:\\.[\\w-]+)+)", "g", "聯絡我們：service@example.com\n業務窗口：amy.chen+sales@company.com.tw"],
+  ["(?<年>\\d{4})-(?<月>\\d{2})-(?<日>\\d{2})", "g", "會議日期：2026-12-31\n下次會議：2027-01-15"],
+  ["\\b(09\\d{2})-?(\\d{3})-?(\\d{3})\\b", "g", "王小明 0912-345-678\n陳小華 0987654321"]
+];
+for (const [f, name] of Object.entries(FLAGS)) {
+  const label = document.createElement("label");
+  label.className = "flag";
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.value = f;
+  box.checked = f === "g";
+  label.append(box, `${f} ${name}`);
+  $("flags").append(label);
+}
+const boxes = [...$("flags").querySelectorAll("input")];
+function find(pattern, flags, text) {
+  const re = new RegExp(pattern, flags);
+  const source = flags.includes("g") ? text.matchAll(re) : [re.exec(text)].filter(Boolean);
+  const out = [];
+  for (const m of source) {
+    out.push({ index: m.index, value: m[0], groups: m.slice(1), named: { ...m.groups } });
+    if (out.length >= 1000) break;
+  }
+  return out;
+}
+let worker, timer, limit;
+function stop() {
+  clearTimeout(timer);
+  clearTimeout(limit);
+  if (worker) worker.terminate();
+  worker = null;
+}
+function showError(message) {
+  $("error").textContent = message;
+  $("error").style.display = message ? "block" : "none";
+}
+function fail(message) {
+  showError(message);
+  render($("text").value, []);
+  $("status").textContent = "無法比對";
+}
+function run() {
+  stop();
+  const pattern = $("pattern").value;
+  const flags = boxes.filter(b => b.checked).map(b => b.value).join("");
+  const text = $("text").value;
+  showError("");
+  if (!pattern) {
+    render(text, []);
+    $("status").textContent = "請輸入正規表達式";
+    return;
+  }
+  try {
+    new RegExp(pattern, flags);
+  } catch (e) {
+    fail(`正規表達式有誤，請檢查括號、方括號是否成對，量詞（* + ?）前面是否有內容，以及反斜線的用法。\n詳細訊息：${e.message}`);
+    return;
+  }
+  $("status").textContent = "比對中…";
+  timer = setTimeout(() => execute(pattern, flags, text), 150);
+}
+function execute(pattern, flags, text) {
+  const direct = () => { stop(); render(text, find(pattern, flags, text)); };
+  try {
+    const code = `${find.toString()};onmessage=e=>postMessage(find(...e.data))`;
+    const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+    worker = new Worker(url);
+    worker.onmessage = e => { URL.revokeObjectURL(url); stop(); render(text, e.data); };
+    worker.onerror = e => { e.preventDefault(); URL.revokeObjectURL(url); direct(); };
+    worker.postMessage([pattern, flags, text]);
+    limit = setTimeout(() => {
+      stop();
+      fail("比對時間過長，已自動停止。請避免巢狀量詞，例如 (a+)+。");
+    }, 2000);
+  } catch {
+    direct();
+  }
+}
+function el(tag, content, className = "") {
+  const node = document.createElement(tag);
+  node.textContent = content;
+  node.className = className;
+  return node;
+}
+function render(text, matches) {
+  const preview = document.createDocumentFragment();
+  const list = document.createDocumentFragment();
+  let last = 0;
+  matches.forEach((m, i) => {
+    const className = (i % 2 ? "alt" : "") + (m.value ? "" : " empty");
+    preview.append(text.slice(last, m.index), el("mark", m.value, className));
+    last = m.index + m.value.length;
+    const item = el("li", "");
+    item.append(el("strong", `第 ${i + 1} 筆（位置 ${m.index}）：`), el("code", m.value || "（空字串）"));
+    const show = v => v === undefined ? "（未參與比對）" : v || "（空字串）";
+    m.groups.forEach((g, n) => item.append(el("div", `群組 ${n + 1}：${show(g)}`, "group")));
+    for (const [name, v] of Object.entries(m.named)) {
+      item.append(el("div", `具名群組「${name}」：${show(v)}`, "group"));
+    }
+    list.append(item);
+  });
+  preview.append(text.slice(last));
+  $("preview").replaceChildren(preview);
+  $("list").replaceChildren(list);
+  const count = matches.length;
+  $("status").textContent = count >= 1000 ? "符合項目很多，僅顯示前 1000 筆" : count ? `共 ${count} 筆符合` : "沒有符合的結果";
+}
+function load(pattern, flags, text) {
+  $("pattern").value = pattern;
+  $("text").value = text;
+  boxes.forEach(b => b.checked = flags.includes(b.value));
+  run();
+}
+$("pattern").addEventListener("input", run);
+$("text").addEventListener("input", run);
+$("flags").addEventListener("change", run);
+$("clear").addEventListener("click", () => load("", "g", ""));
+document.querySelectorAll("[data-ex]").forEach(b =>
+  b.addEventListener("click", () => load(...EXAMPLES[b.dataset.ex]))
+);
+load(...EXAMPLES[0]);
+</script>
+</body>
+</html>

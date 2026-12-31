@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>貸款計算機</title>
+  <style>
+    :root{--bg:#050b1d;--card:#0c1631;--border:#1b2e59;--accent:#22d3ee;--accent-dim:rgba(34,211,238,.14);--text:#e2e8f0;--muted:#94a3b8}
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","Microsoft JhengHei",sans-serif;background:radial-gradient(circle at top right,#0e1f45 0%,var(--bg) 60%);color:var(--text);min-height:100vh;padding:20px 16px 40px;line-height:1.5}
+    .container{max-width:840px;margin:0 auto;display:grid;gap:20px}
+    header h1{font-size:1.65rem;color:var(--accent);letter-spacing:.04em}
+    header p{color:var(--muted);font-size:.9rem;margin-top:4px}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+    .form-grid{display:grid;grid-template-columns:1fr;gap:16px}
+    @media(min-width:640px){.form-grid{grid-template-columns:repeat(3,1fr)}}
+    label{display:block;font-size:.88rem;color:var(--muted);margin-bottom:6px}
+    input{width:100%;min-height:48px;padding:10px 14px;font-size:1rem;color:var(--text);background:#071026;border:1px solid var(--border);border-radius:10px;outline:none;transition:border-color .2s,box-shadow .2s}
+    input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-dim)}
+    .actions{display:flex;gap:12px;margin-top:18px;flex-wrap:wrap}
+    button{min-height:48px;padding:0 24px;font-size:1rem;font-weight:600;border-radius:10px;cursor:pointer;border:1px solid transparent;transition:transform .1s,opacity .2s,background .2s}
+    button:active{transform:scale(.98)}
+    .btn-primary{background:var(--accent);color:#03131f;flex:1 1 160px}
+    .btn-primary:hover{opacity:.92}
+    .btn-secondary{background:transparent;color:var(--accent);border-color:var(--accent);flex:0 1 120px}
+    .btn-secondary:hover{background:var(--accent-dim)}
+    .error{color:#f87171;font-size:.88rem;margin-top:10px;min-height:1.2em}
+    .summary{display:grid;grid-template-columns:1fr;gap:12px}
+    @media(min-width:640px){.summary{grid-template-columns:repeat(3,1fr)}}
+    .stat{background:#071026;border:1px solid var(--border);border-radius:10px;padding:16px}
+    .stat .label{font-size:.84rem;color:var(--muted)}
+    .stat .value{font-size:1.35rem;font-weight:700;color:var(--accent);margin-top:4px;word-break:break-all}
+    .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+    h2{font-size:1.1rem;margin-bottom:12px;color:var(--text)}
+    table{width:100%;border-collapse:collapse;min-width:440px;font-size:.92rem}
+    th,td{padding:12px 10px;text-align:right;border-bottom:1px solid var(--border)}
+    th:first-child,td:first-child{text-align:center}
+    th{color:var(--accent);background:#071026;font-weight:600}
+    tr:hover td{background:rgba(34,211,238,.05)}
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>貸款計算機</h1>
+      <p>本息平均攤還試算・顯示前 12 期明細</p>
+    </header>
+    <section class="card">
+      <div class="form-grid">
+        <div>
+          <label for="amount">貸款金額（元）</label>
+          <input id="amount" type="number" min="1" step="1000" value="1000000" inputmode="numeric">
+        </div>
+        <div>
+          <label for="rate">年利率（%）</label>
+          <input id="rate" type="number" min="0" step="0.01" value="2.15" inputmode="decimal">
+        </div>
+        <div>
+          <label for="years">貸款期數（年）</label>
+          <input id="years" type="number" min="1" max="50" step="1" value="20" inputmode="numeric">
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn-primary" id="calcBtn" type="button">立即計算</button>
+        <button class="btn-secondary" id="resetBtn" type="button">重設</button>
+      </div>
+      <div class="error" id="errorMsg" role="alert"></div>
+    </section>
+    <section class="summary">
+      <div class="stat"><div class="label">每月還款（本息平均）</div><div class="value" id="monthlyOut">-</div></div>
+      <div class="stat"><div class="label">總利息支出</div><div class="value" id="interestOut">-</div></div>
+      <div class="stat"><div class="label">總還款金額</div><div class="value" id="totalOut">-</div></div>
+    </section>
+    <section class="card">
+      <h2>前 12 期攤還表（元）</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>期數</th><th>償還本金</th><th>償還利息</th><th>剩餘餘額</th></tr></thead>
+          <tbody id="scheduleBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <script>
+    const fmt=(n)=>Math.round(n).toLocaleString('zh-TW');
+    const el=(id)=>document.getElementById(id);
+    function calculate(){
+      const P=parseFloat(el('amount').value);
+      const annualRate=parseFloat(el('rate').value);
+      const years=parseInt(el('years').value,10);
+      const err=el('errorMsg');
+      if(!(P>0)||isNaN(annualRate)||annualRate<0||!(years>0)){
+        err.textContent='請輸入有效的正數金額與期數，年利率不可為負數。';
+        return;
+      }
+      err.textContent='';
+      const n=years*12;
+      const r=annualRate/100/12;
+      const monthly=r===0?P/n:P*(r*Math.pow(1+r,n))/(Math.pow(1+r,n)-1);
+      const total=monthly*n;
+      const totalInterest=total-P;
+      el('monthlyOut').textContent='$ '+fmt(monthly);
+      el('interestOut').textContent='$ '+fmt(totalInterest);
+      el('totalOut').textContent='$ '+fmt(total);
+      let balance=P;
+      const rows=[];
+      const limit=Math.min(12,n);
+      for(let i=1;i<=limit;i++){
+        const interest=balance*r;
+        let principal=monthly-interest;
+        if(i===n||principal>balance)principal=balance;
+        balance=Math.max(0,balance-principal);
+        rows.push('<tr><td>'+i+'</td><td>'+fmt(principal)+'</td><td>'+fmt(interest)+'</td><td>'+fmt(balance)+'</td></tr>');
+      }
+      el('scheduleBody').innerHTML=rows.join('');
+    }
+    el('calcBtn').addEventListener('click',calculate);
+    el('resetBtn').addEventListener('click',()=>{
+      el('amount').value=1000000;
+      el('rate').value=2.15;
+      el('years').value=20;
+      calculate();
+    });
+    calculate();
+  </script>
+</body>
+</html>

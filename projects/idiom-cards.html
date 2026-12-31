@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>英文成語卡</title>
+<!-- 成語與英文釋義由 Cloudflare Workers AI 產出，中文對照與外殼由小妹整合 -->
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#050b1d;color:#dbeafe;font-family:"Noto Sans TC",system-ui,sans-serif;min-height:100vh;padding:20px}
+.wrap{max-width:640px;margin:0 auto}
+h1{color:#22d3ee;text-align:center;margin:16px 0 6px;font-size:clamp(24px,6vw,34px)}
+.sub{text-align:center;color:#93a6c8;margin-bottom:20px}
+.card{background:#0b1633;border:1px solid #1e3a5f;border-radius:16px;padding:28px 22px;min-height:210px;display:flex;flex-direction:column;justify-content:center;text-align:center;cursor:pointer}
+.idiom{font-size:clamp(22px,6vw,32px);font-weight:800;color:#fff}
+.meaning{margin-top:14px;color:#22d3ee;font-size:18px;display:none}
+.zh{margin-top:6px;color:#93a6c8;display:none}
+.card.open .meaning,.card.open .zh{display:block}
+.hint{margin-top:14px;color:#5f739c;font-size:13px}
+.row{display:flex;gap:12px;justify-content:center;margin-top:18px;flex-wrap:wrap}
+button{min-height:48px;padding:12px 22px;border-radius:12px;border:1px solid #22d3ee;background:rgba(34,211,238,.08);color:#22d3ee;font-size:16px;font-weight:700;cursor:pointer}
+button:active{background:rgba(34,211,238,.25)}
+.count{text-align:center;color:#93a6c8;margin-top:14px;font-family:monospace}
+</style></head><body><div class="wrap">
+<h1>英文成語卡</h1><p class="sub">點卡片翻面看釋義，學一句道地英文</p>
+<div class="card" id="card" role="button" aria-label="翻卡">
+<div class="idiom" id="idiom"></div>
+<div class="meaning" id="meaning"></div>
+<div class="zh" id="zh"></div>
+<div class="hint" id="hint">點一下看釋義</div>
+</div>
+<div class="row"><button id="prev">上一張</button><button id="shuffle">隨機一張</button><button id="next">下一張</button></div>
+<p class="count" id="count"></p>
+</div>
+<script>
+const CARDS=[
+["Break a leg","Wish someone good luck","祝好運（演出前常用）"],
+["Kick the bucket","Die or pass away","翹辮子、過世"],
+["Let the cat out of the bag","Reveal a secret","洩露秘密"],
+["Bite the bullet","Face a difficult situation courageously","咬緊牙關、硬著頭皮面對"],
+["Once in a blue moon","Rarely or infrequently","千載難逢、很少發生"],
+["Under the weather","Not feeling well","身體不舒服"],
+["Rome wasn't built in a day","Things take time to develop","羅馬不是一天造成的"],
+["When pigs fly","Used to express disbelief about something happening","太陽打西邊出來（不可能）"]
+];
+let i=0;const card=document.getElementById('card');
+function show(){const c=CARDS[i];document.getElementById('idiom').textContent=c[0];
+document.getElementById('meaning').textContent=c[1];document.getElementById('zh').textContent=c[2];
+card.classList.remove('open');document.getElementById('hint').textContent='點一下看釋義';
+document.getElementById('count').textContent=(i+1)+' / '+CARDS.length;}
+card.onclick=()=>{card.classList.toggle('open');
+document.getElementById('hint').textContent=card.classList.contains('open')?'再點一下蓋回去':'點一下看釋義';};
+document.getElementById('next').onclick=()=>{i=(i+1)%CARDS.length;show();};
+document.getElementById('prev').onclick=()=>{i=(i-1+CARDS.length)%CARDS.length;show();};
+document.getElementById('shuffle').onclick=()=>{let n;do{n=Math.floor(Math.random()*CARDS.length)}while(n===i);i=n;show();};
+show();
+</script></body></html>

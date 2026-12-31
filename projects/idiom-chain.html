@@ -1,0 +1,29 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>成語接龍</title>
+<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#0f172a;color:#f1f5f9;font-family:system-ui,"Noto Sans TC",sans-serif;display:flex;justify-content:center;padding:20px}main{width:100%;max-width:560px}h1{color:#22d3ee;text-align:center}#chain{background:#1e293b;border-radius:12px;padding:16px;line-height:2;min-height:90px}.row{display:flex;gap:8px;margin-top:14px}input{flex:1;min-height:48px;padding:0 12px;border-radius:10px;border:1px solid #334155;background:#020617;color:#fff;font-size:17px}button{min-height:48px;padding:0 18px;border:0;border-radius:10px;background:#0891b2;color:#fff;font-weight:700;cursor:pointer}#msg{min-height:28px;color:#fbbf24}p{color:#94a3b8;font-size:13px}.hint button{background:#334155;margin:4px 4px 0 0}</style></head>
+<body><main><h1>成語接龍</h1><div id="chain"></div><div id="msg"></div><div class="row"><input id="inp" placeholder="輸入四字成語接下去"><button id="go">接龍</button><button id="reset">重來</button></div><div class="hint" id="hints"></div><p>成語清單與接龍判定邏輯由 Groq 產出、外殼小妹整合；也可自由輸入其他成語，系統只驗首尾字。</p></main>
+<script>
+const IDIOMS = [
+  "一石二鳥",
+  "畫龍點睛",
+  "對症下藥",
+  "自相矛盾",
+  "盲人摸象",
+  "亡羊補牢",
+  "刻舟求劍",
+  "半途而廢",
+  "自力更生",
+  "馬到成功",
+  "風馬牛不相及",
+  "一帆風順"
+];
+
+function canChain(prev, next) {
+  return prev.slice(-1) === next[0];
+}
+let chain=[IDIOMS[Math.floor(Math.random()*IDIOMS.length)]];
+const chainEl=document.getElementById('chain'),msg=document.getElementById('msg'),inp=document.getElementById('inp'),hints=document.getElementById('hints');
+function render(){chainEl.textContent=chain.join(' → ');hints.innerHTML='';IDIOMS.filter(x=>canChain(chain[chain.length-1],x)&&!chain.includes(x)).forEach(x=>{const b=document.createElement('button');b.textContent=x;b.onclick=()=>play(x);hints.appendChild(b)})}
+function play(v){v=(v||inp.value).trim();if(v.length<2){msg.textContent='請輸入成語';return}if(!canChain(chain[chain.length-1],v)){msg.textContent='接不上：要以「'+chain[chain.length-1].slice(-1)+'」開頭';return}if(chain.includes(v)){msg.textContent='用過了，換一個';return}chain.push(v);inp.value='';msg.textContent='接上了！已接 '+chain.length+' 個';render()}
+document.getElementById('go').onclick=()=>play();inp.addEventListener('keydown',e=>{if(e.key==='Enter')play()});
+document.getElementById('reset').onclick=()=>{chain=[IDIOMS[Math.floor(Math.random()*IDIOMS.length)]];msg.textContent='';render()};render();
+</script></body></html>
