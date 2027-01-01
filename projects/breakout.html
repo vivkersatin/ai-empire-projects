@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>打磚塊 Breakout</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;background:radial-gradient(circle at top,#202c50,#090d1c 75%);color:#fff;font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;display:flex;justify-content:center;align-items:center;padding:16px;overflow-x:hidden}
+.game{width:100%;max-width:650px;text-align:center}
+h1{font-size:clamp(25px,6vw,38px);letter-spacing:5px;margin-bottom:8px;color:#75e8ff;text-shadow:0 0 18px #00bfff}
+.subtitle{color:#9eaccb;font-size:13px;margin-bottom:18px}
+.info{display:flex;justify-content:space-between;gap:8px;margin-bottom:12px}
+.info-item{flex:1;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:10px 5px}
+.info-item span{display:block;color:#9eaccb;font-size:12px;margin-bottom:4px}
+.info-item strong{font-size:21px;color:#fff}
+#lives{color:#ff6688;letter-spacing:2px;font-size:18px}
+.canvas-wrap{position:relative;width:100%;border:2px solid rgba(117,232,255,.55);border-radius:13px;overflow:hidden;box-shadow:0 0 30px rgba(0,180,255,.18);background:#0b1228}
+canvas{display:block;width:100%;height:auto;touch-action:none}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;background:rgba(5,10,27,.78);padding:20px}
+.overlay.hidden{display:none}
+.overlay h2{color:#75e8ff;font-size:clamp(25px,6vw,36px);margin-bottom:12px}
+.overlay p{color:#d4ddef;font-size:14px;line-height:1.8;margin-bottom:20px}
+button{border:none;border-radius:30px;padding:12px 32px;min-height:44px;color:#071323;background:linear-gradient(135deg,#75e8ff,#55aaff);font-size:16px;font-weight:bold;cursor:pointer;box-shadow:0 0 20px rgba(0,190,255,.35)}
+.controls{display:flex;justify-content:center;gap:12px;margin-top:16px;flex-wrap:wrap}
+.controls button{padding:10px 24px;font-size:14px}
+.hint{margin-top:15px;color:#8292b2;font-size:12px;line-height:1.8}
+</style>
+</head>
+<body>
+<main class="game">
+<h1>🎮 打磚塊</h1>
+<p class="subtitle">BREAKOUT · 挑戰你的反應力</p>
+<section class="info">
+<div class="info-item"><span>目前分數</span><strong id="score">0</strong></div>
+<div class="info-item"><span>剩餘生命</span><strong id="lives">♥ ♥ ♥</strong></div>
+<div class="info-item"><span>關卡</span><strong id="level">1</strong></div>
+</section>
+<div class="canvas-wrap">
+<canvas id="gameCanvas" width="600" height="750"></canvas>
+<div class="overlay" id="overlay">
+<h2 id="overlayTitle">準備好了嗎？</h2>
+<p id="overlayText">移動擋板接住球！<br>擊碎所有磚塊獲得高分。<br>小心別讓球掉出畫面！</p>
+<button id="startBtn">開始遊戲</button>
+</div>
+</div>
+<div class="controls">
+<button id="restartBtn">↻ 重新開始</button>
+<button id="pauseBtn">Ⅱ 暫停</button>
+</div>
+<p class="hint">🖱️ 電腦：移動滑鼠控制擋板<br>📱 手機：手指左右滑動控制擋板<br>接住球、打破磚塊，挑戰最高分！</p>
+</main>
+<script>
+(() => {
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+  const scoreEl = document.getElementById("score");
+  const livesEl = document.getElementById("lives");
+  const levelEl = document.getElementById("level");
+  const overlay = document.getElementById("overlay");
+  const overlayTitle = document.getElementById("overlayTitle");
+  const overlayText = document.getElementById("overlayText");
+  const startBtn = document.getElementById("startBtn");
+  const restartBtn = document.getElementById("restartBtn");
+  const pauseBtn = document.getElementById("pauseBtn");
+  const W = 600, H = 750;
+  let score = 0, lives = 3, level = 1;
+  let running = false, paused = false, gameOver = false;
+  let animationId = null, lastTime = 0, bricks = [];
+  const paddle = { x: W/2-55, y: H-55, width: 110, height: 13, speed: 8 };
+  const ball = { x: W/2, y: H-75, radius: 9, dx: 4, dy: -5, speed: 6 };
+  const colors = ["#ff6584","#ffae57","#ffe36e","#64e6a4","#55c8ff"];
+  function createBricks() {
+    bricks = [];
+    const rows = Math.min(4 + level, 8), cols = 8, padding = 8, margin = 28;
+    const brickWidth = (W - margin*2 - padding*(cols-1)) / cols;
+    const brickHeight = 23, top = 95;
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++)
+        bricks.push({ x: margin + c*(brickWidth+padding), y: top + r*(brickHeight+padding), width: brickWidth, height: brickHeight, color: colors[r % colors.length], alive: true });
+  }
+  function resetBall() {
+    ball.x = paddle.x + paddle.width/2;
+    ball.y = paddle.y - ball.radius - 2;
+    ball.speed = Math.min(6 + (level-1)*0.5, 9);
+    ball.dx = (Math.random() > 0.5 ? 1 : -1) * ball.speed * 0.65;
+    ball.dy = -Math.sqrt(ball.speed*ball.speed - ball.dx*ball.dx);
+  }
+  function updateUI() {
+    scoreEl.textContent = score;
+    livesEl.textContent = "♥ ".repeat(lives).trim() || "0";
+    levelEl.textContent = level;
+  }
+  function drawBackground() {
+    const g = ctx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,"#101b38"); g.addColorStop(1,"#080d1c");
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle = "rgba(130,170,255,0.045)"; ctx.lineWidth = 1;
+    for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+    for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  }
+  function drawBricks() {
+    bricks.forEach(b => {
+      if (!b.alive) return;
+      ctx.save(); ctx.shadowBlur = 12; ctx.shadowColor = b.color; ctx.fillStyle = b.color;
+      ctx.beginPath(); ctx.roundRect(b.x,b.y,b.width,b.height,5); ctx.fill();
+      ctx.shadowBlur = 0; ctx.fillStyle = "rgba(255,255,255,.25)";
+      ctx.fillRect(b.x+4,b.y+3,b.width-8,3); ctx.restore();
+    });
+  }
+  function drawPaddle() {
+    const g = ctx.createLinearGradient(paddle.x,paddle.y,paddle.x,paddle.y+paddle.height);
+    g.addColorStop(0,"#a6f5ff"); g.addColorStop(1,"#269bff");
+    ctx.save(); ctx.shadowBlur = 18; ctx.shadowColor = "#36cfff"; ctx.fillStyle = g;
+    ctx.beginPath(); ctx.roundRect(paddle.x,paddle.y,paddle.width,paddle.height,8); ctx.fill(); ctx.restore();
+  }
+  function drawBall() {
+    ctx.save(); ctx.shadowBlur = 20; ctx.shadowColor = "#fff";
+    const g = ctx.createRadialGradient(ball.x-3,ball.y-3,1,ball.x,ball.y,ball.radius);
+    g.addColorStop(0,"#ffffff"); g.addColorStop(1,"#65dfff");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ball.x,ball.y,ball.radius,0,Math.PI*2); ctx.fill(); ctx.restore();
+  }
+  function draw() { drawBackground(); drawBricks(); drawPaddle(); drawBall(); }
+  function movePaddle(clientX) {
+    const rect = canvas.getBoundingClientRect();
+    const x = (clientX - rect.left) * (W / rect.width);
+    paddle.x = Math.max(0, Math.min(W - paddle.width, x - paddle.width/2));
+    if (!running && !gameOver) ball.x = paddle.x + paddle.width/2;
+  }
+  canvas.addEventListener("mousemove", e => movePaddle(e.clientX));
+  canvas.addEventListener("touchstart", e => { e.preventDefault(); movePaddle(e.touches[0].clientX); }, { passive:false });
+  canvas.addEventListener("touchmove", e => { e.preventDefault(); movePaddle(e.touches[0].clientX); }, { passive:false });
+  function showOverlay(title, message, buttonText) {
+    overlayTitle.textContent = title; overlayText.innerHTML = message;
+    startBtn.textContent = buttonText; overlay.classList.remove("hidden");
+  }
+  function endGame() {
+    running = false; gameOver = true; cancelAnimationFrame(animationId);
+    showOverlay("遊戲結束", "最終得分：" + score + "<br>到達關卡：" + level + "<br>再挑戰一次，突破自己的紀錄吧！", "重新開始");
+  }
+  function update(dt) {
+    const factor = Math.min(dt / 16.67, 2);
+    ball.x += ball.dx * factor; ball.y += ball.dy * factor;
+    if (ball.x - ball.radius <= 0) { ball.x = ball.radius; ball.dx = Math.abs(ball.dx); }
+    if (ball.x + ball.radius >= W) { ball.x = W - ball.radius; ball.dx = -Math.abs(ball.dx); }
+    if (ball.y - ball.radius <= 0) { ball.y = ball.radius; ball.dy = Math.abs(ball.dy); }
+    if (ball.dy > 0 && ball.y + ball.radius >= paddle.y && ball.y - ball.radius <= paddle.y + paddle.height && ball.x >= paddle.x && ball.x <= paddle.x + paddle.width) {
+      ball.y = paddle.y - ball.radius;
+      const hit = (ball.x - (paddle.x + paddle.width/2)) / (paddle.width/2);
+      const angle = hit * Math.PI / 3;
+      ball.dx = ball.speed * Math.sin(angle);
+      ball.dy = -Math.abs(ball.speed * Math.cos(angle));
+    }
+    if (ball.y - ball.radius > H) {
+      lives--; updateUI();
+      if (lives <= 0) endGame();
+      else { running = false; resetBall(); showOverlay("失去一條生命！", "還剩下 " + lives + " 條生命，準備再次挑戰！", "繼續遊戲"); }
+      return;
+    }
+    for (const brick of bricks) {
+      if (!brick.alive) continue;
+      if (ball.x + ball.radius > brick.x && ball.x - ball.radius < brick.x + brick.width && ball.y + ball.radius > brick.y && ball.y - ball.radius < brick.y + brick.height) {
+        brick.alive = false; score += 10; updateUI();
+        const ol = ball.x + ball.radius - brick.x, orr = brick.x + brick.width - (ball.x - ball.radius);
+        const ot = ball.y + ball.radius - brick.y, ob = brick.y + brick.height - (ball.y - ball.radius);
+        if (Math.min(ol,orr,ot,ob) === ol || Math.min(ol,orr,ot,ob) === orr) ball.dx *= -1; else ball.dy *= -1;
+        break;
+      }
+    }
+    if (bricks.every(b => !b.alive)) {
+      level++; createBricks(); updateUI(); running = false; resetBall();
+      showOverlay("🎉 關卡完成！", "太棒了！進入第 " + level + " 關！", "下一關");
+    }
+  }
+  function loop(ts) {
+    if (!running || paused) return;
+    const dt = lastTime ? Math.min(ts - lastTime, 40) : 16.67;
+    lastTime = ts; update(dt); draw();
+    if (running && !paused) animationId = requestAnimationFrame(loop);
+  }
+  function startGame() {
+    overlay.classList.add("hidden"); paused = false; running = true; lastTime = 0;
+    pauseBtn.textContent = "Ⅱ 暫停";
+    animationId = requestAnimationFrame(loop);
+  }
+  function resetGame() {
+    cancelAnimationFrame(animationId);
+    score = 0; lives = 3; level = 1; running = false; paused = false; gameOver = false;
+    paddle.x = W/2 - paddle.width/2;
+    createBricks(); resetBall(); updateUI();
+    pauseBtn.textContent = "Ⅱ 暫停";
+    showOverlay("準備好了嗎？", "移動擋板接住球！<br>擊碎所有磚塊獲得高分。<br>小心別讓球掉出畫面！", "開始遊戲");
+    draw();
+  }
+  startBtn.addEventListener("click", () => { if (gameOver) resetGame(); startGame(); });
+  restartBtn.addEventListener("click", resetGame);
+  pauseBtn.addEventListener("click", () => {
+    if (gameOver || (!running && !paused)) return;
+    if (paused) { paused = false; running = true; lastTime = 0; pauseBtn.textContent = "Ⅱ 暫停"; overlay.classList.add("hidden"); animationId = requestAnimationFrame(loop); }
+    else { paused = true; running = false; cancelAnimationFrame(animationId); pauseBtn.textContent = "▶ 繼續"; showOverlay("遊戲暫停", "休息一下，準備繼續挑戰！", "繼續遊戲"); }
+  });
+  const keys = {};
+  document.addEventListener("keydown", e => { if (["ArrowLeft","ArrowRight"].includes(e.key)) { e.preventDefault(); keys[e.key] = true; } });
+  document.addEventListener("keyup", e => keys[e.key] = false);
+  function keyboardLoop() {
+    if (running && !paused) {
+      if (keys.ArrowLeft) paddle.x = Math.max(0, paddle.x - paddle.speed);
+      if (keys.ArrowRight) paddle.x = Math.min(W - paddle.width, paddle.x + paddle.speed);
+    }
+    requestAnimationFrame(keyboardLoop);
+  }
+  createBricks(); resetBall(); updateUI(); draw(); keyboardLoop();
+})();
+</script>
+</body>
+</html>

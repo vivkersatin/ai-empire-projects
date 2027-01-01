@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>數獨</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+body{margin:0;min-height:100vh;background:linear-gradient(145deg,#1e2b3a,#0f1a24);font-family:'Segoe UI',Roboto,sans-serif;display:flex;align-items:center;justify-content:center;padding:12px}
+.game-container{background:#1e2b3a;border-radius:42px;padding:20px 18px 28px;box-shadow:0 25px 40px rgba(0,0,0,.6);max-width:560px;width:100%}
+h1{text-align:center;margin:0 0 12px;font-weight:400;font-size:2.1rem;letter-spacing:6px;color:#d4e4f0}
+.sudoku-grid{display:grid;grid-template-columns:repeat(9,1fr);aspect-ratio:1;background:#0c141c;border:3px solid #3e5567;border-radius:18px;overflow:hidden;margin-bottom:18px}
+.cell{display:flex;align-items:center;justify-content:center;font-size:clamp(1.2rem,6vw,2.2rem);font-weight:500;color:#dbe9f5;background:#11212e;border-right:1px solid #2b4152;border-bottom:1px solid #2b4152;cursor:pointer;aspect-ratio:1;padding:0}
+.cell:nth-child(9n){border-right:none}
+.cell:nth-last-child(-n+9){border-bottom:none}
+.cell:nth-child(3n):not(:nth-child(9n)){border-right-width:3px;border-right-color:#4d6a80}
+.cell:nth-child(n+19):nth-child(-n+27),.cell:nth-child(n+46):nth-child(-n+54){border-bottom-width:3px;border-bottom-color:#4d6a80}
+.cell.selected{background:#2d4b63;box-shadow:inset 0 0 0 3px #81b9e0;z-index:2}
+.cell.given{color:#aaccff;font-weight:700}
+.cell.user-input{color:#f2e9c2}
+.cell.conflict{color:#ff6b6b!important;background:#3a2020!important;font-weight:700}
+.cell.completed{background:#1c3a3a}
+.number-pad{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:6px 0 12px}
+.num-btn{width:58px;height:58px;border-radius:40px;background:#2a3d4e;border:none;box-shadow:0 7px 0 #0e151e;font-size:1.8rem;font-weight:600;color:#e5f0fa;cursor:pointer;touch-action:manipulation}
+.num-btn:active{transform:translateY(5px);box-shadow:0 2px 0 #0e151e}
+.num-btn.disabled{opacity:.35;pointer-events:none}
+.action-buttons{display:flex;justify-content:center;gap:24px;margin-top:8px}
+.action-btn{background:#253544;border:none;border-radius:40px;padding:14px 30px;min-height:48px;font-size:1.25rem;color:#cbdbe9;box-shadow:0 6px 0 #0e151e;cursor:pointer;touch-action:manipulation}
+.status-message{text-align:center;margin-top:16px;font-size:1.15rem;min-height:2.2rem;color:#b8d4e8}
+.status-message.win{color:#b7f0b1;font-weight:600}
+@media(max-width:480px){.game-container{padding:12px 10px 20px;border-radius:32px}h1{font-size:1.8rem}.num-btn{width:48px;height:48px;font-size:1.5rem}.action-btn{padding:12px 22px;font-size:1.1rem}.cell{font-size:clamp(1rem,5vw,1.7rem)}}
+</style>
+</head>
+<body>
+<div class="game-container">
+<h1>數獨</h1>
+<div class="sudoku-grid" id="sudokuGrid" role="grid" aria-label="數獨盤面"></div>
+<div class="number-pad" id="numberPad"></div>
+<div class="action-buttons">
+<button class="action-btn" id="restartBtn">重新開始</button>
+<button class="action-btn" id="clearBtn">清除</button>
+</div>
+<div class="status-message" id="statusMsg"></div>
+</div>
+<script>
+(function(){
+  const PUZZLE=[
+    [5,3,0,0,7,0,0,0,0],[6,0,0,1,9,5,0,0,0],[0,9,8,0,0,0,0,6,0],
+    [8,0,0,0,6,0,0,0,3],[4,0,0,8,0,3,0,0,1],[7,0,0,0,2,0,0,0,6],
+    [0,6,0,0,0,0,2,8,0],[0,0,0,4,1,9,0,0,5],[0,0,0,0,8,0,0,7,9]
+  ];
+  let board=[],givenMask=[],selectedRow=-1,selectedCol=-1,gameFinished=false;
+  const gridEl=document.getElementById('sudokuGrid');
+  const numberPadEl=document.getElementById('numberPad');
+  const statusMsgEl=document.getElementById('statusMsg');
+  function initBoardFromPuzzle(){
+    board=PUZZLE.map(row=>[...row]);
+    givenMask=PUZZLE.map(row=>row.map(v=>v!==0));
+    selectedRow=-1;selectedCol=-1;gameFinished=false;
+  }
+  function computeConflicts(){
+    const conflicts=Array.from({length:9},()=>Array(9).fill(false));
+    for(let r=0;r<9;r++){
+      const seen=new Map();
+      for(let c=0;c<9;c++){
+        const val=board[r][c];if(val===0)continue;
+        if(seen.has(val)){conflicts[r][seen.get(val)]=true;conflicts[r][c]=true}
+        else seen.set(val,c);
+      }
+    }
+    for(let c=0;c<9;c++){
+      const seen=new Map();
+      for(let r=0;r<9;r++){
+        const val=board[r][c];if(val===0)continue;
+        if(seen.has(val)){conflicts[seen.get(val)][c]=true;conflicts[r][c]=true}
+        else seen.set(val,r);
+      }
+    }
+    for(let box=0;box<9;box++){
+      const startRow=Math.floor(box/3)*3,startCol=(box%3)*3,seen=new Map();
+      for(let dr=0;dr<3;dr++)for(let dc=0;dc<3;dc++){
+        const r=startRow+dr,c=startCol+dc,val=board[r][c];
+        if(val===0)continue;
+        if(seen.has(val)){const p=seen.get(val);conflicts[p.r][p.c]=true;conflicts[r][c]=true}
+        else seen.set(val,{r,c});
+      }
+    }
+    return conflicts;
+  }
+  function isBoardComplete(){
+    for(let r=0;r<9;r++)for(let c=0;c<9;c++)if(board[r][c]===0)return false;
+    const conflicts=computeConflicts();
+    for(let r=0;r<9;r++)for(let c=0;c<9;c++)if(conflicts[r][c])return false;
+    return true;
+  }
+  function render(){
+    const conflicts=computeConflicts(),complete=isBoardComplete();
+    if(complete&&!gameFinished)gameFinished=true;
+    for(let r=0;r<9;r++)for(let c=0;c<9;c++){
+      const cell=document.querySelector(`.cell[data-row='${r}'][data-col='${c}']`);
+      if(!cell)continue;
+      cell.classList.remove('selected','user-input','conflict','given','completed');
+      const val=board[r][c];
+      cell.textContent=val===0?'':val;
+      if(givenMask[r][c])cell.classList.add('given');
+      else if(val!==0)cell.classList.add('user-input');
+      if(conflicts[r][c])cell.classList.add('conflict');
+      if(selectedRow===r&&selectedCol===c)cell.classList.add('selected');
+      if(complete&&!conflicts[r][c]&&val!==0)cell.classList.add('completed');
+    }
+    if(gameFinished&&complete){statusMsgEl.textContent='🎉 恭喜完成！';statusMsgEl.classList.add('win')}
+    else{statusMsgEl.textContent='';statusMsgEl.classList.remove('win')}
+    updateNumberPadState();
+  }
+  function updateNumberPadState(){
+    const canInput=!gameFinished&&selectedRow!==-1&&selectedCol!==-1&&!givenMask[selectedRow][selectedCol];
+    document.querySelectorAll('.num-btn').forEach(btn=>btn.classList.toggle('disabled',!canInput));
+  }
+  function buildGrid(){
+    gridEl.innerHTML='';
+    for(let r=0;r<9;r++)for(let c=0;c<9;c++){
+      const cell=document.createElement('div');
+      cell.className='cell';cell.dataset.row=r;cell.dataset.col=c;
+      cell.setAttribute('role','gridcell');
+      cell.addEventListener('click',e=>{e.stopPropagation();selectedRow=r;selectedCol=c;render()});
+      gridEl.appendChild(cell);
+    }
+  }
+  function buildNumberPad(){
+    numberPadEl.innerHTML='';
+    for(let num=1;num<=9;num++){
+      const btn=document.createElement('button');
+      btn.className='num-btn';btn.textContent=num;btn.dataset.num=num;
+      btn.addEventListener('click',e=>{
+        e.preventDefault();
+        if(gameFinished||selectedRow===-1||givenMask[selectedRow][selectedCol])return;
+        board[selectedRow][selectedCol]=num;render();
+      });
+      numberPadEl.appendChild(btn);
+    }
+  }
+  function initGame(){
+    initBoardFromPuzzle();buildGrid();buildNumberPad();render();
+    document.getElementById('restartBtn').addEventListener('click',()=>{initBoardFromPuzzle();render()});
+    document.getElementById('clearBtn').addEventListener('click',()=>{
+      if(gameFinished||selectedRow===-1||givenMask[selectedRow][selectedCol])return;
+      board[selectedRow][selectedCol]=0;render();
+    });
+  }
+  initGame();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>碼表計時器</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--text:#f8fafc;--muted:#94a3b8;--border:#334155}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--text);min-height:100dvh;display:flex;justify-content:center;align-items:flex-start;padding:16px}
+.app{width:100%;max-width:520px;background:var(--card);border:1px solid var(--border);border-radius:20px;padding:24px 20px;box-shadow:0 20px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:20px}
+h1{font-size:1.35rem;text-align:center;letter-spacing:.08em}
+.display{background:rgba(15,23,42,.75);border:1px solid var(--border);border-radius:16px;padding:24px 12px;text-align:center;font-variant-numeric:tabular-nums;font-family:ui-monospace,Menlo,Consolas,monospace}
+.main-time{font-size:clamp(2.1rem,9vw,3.25rem);font-weight:700}
+.sub-time{margin-top:8px;font-size:.95rem;color:var(--muted)}
+.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+button{min-height:48px;min-width:44px;border:none;border-radius:12px;font-size:1rem;font-weight:700;color:#fff;cursor:pointer;touch-action:manipulation}
+button:disabled{background:#475569;opacity:.55;cursor:not-allowed}
+#toggleBtn{background:#10b981}#toggleBtn.running{background:#f59e0b}
+#lapBtn{background:#3b82f6}#resetBtn{background:#ef4444}
+.lap-header{display:flex;justify-content:space-between;font-size:.9rem;color:var(--muted);padding:0 4px;margin-bottom:10px}
+.lap-list-wrap{max-height:320px;overflow-y:auto;border:1px solid var(--border);border-radius:12px;background:rgba(15,23,42,.5)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.95rem}
+thead th{position:sticky;top:0;background:#162033;color:var(--muted);font-weight:600;font-size:.85rem;padding:10px 12px;border-bottom:1px solid var(--border);text-align:right}
+thead th:first-child,tbody td:first-child{text-align:left}
+tbody td{padding:11px 12px;border-bottom:1px solid rgba(51,65,85,.6);text-align:right}
+tbody tr.fastest td.lap-split{color:#34d399;font-weight:700}
+tbody tr.slowest td.lap-split{color:#f87171;font-weight:700}
+.empty{text-align:center;color:var(--muted);padding:24px 12px;font-size:.9rem}
+@media(min-width:640px){body{align-items:center;padding:32px}button{min-height:52px}}
+</style>
+</head>
+<body>
+<main class="app" aria-label="碼表計時器">
+<h1>碼表計時器</h1>
+<section class="display"><div id="mainTime" class="main-time">00:00:00.00</div><div id="currentLapTime" class="sub-time">目前圈數：00:00:00.00</div></section>
+<section class="controls">
+<button id="toggleBtn" type="button">開始</button>
+<button id="lapBtn" type="button" disabled>計圈</button>
+<button id="resetBtn" type="button" disabled>重置</button>
+</section>
+<section>
+<div class="lap-header"><span>計圈紀錄</span><span id="lapCount">共 0 圈</span></div>
+<div class="lap-list-wrap"><table>
+<thead><tr><th>圈數</th><th>單圈時間</th><th>總時間</th></tr></thead>
+<tbody id="lapBody"><tr><td colspan="3" class="empty">尚未有計圈紀錄</td></tr></tbody>
+</table></div>
+</section>
+</main>
+<script>
+const mainTimeEl=document.getElementById("mainTime"),currentLapTimeEl=document.getElementById("currentLapTime");
+const toggleBtn=document.getElementById("toggleBtn"),lapBtn=document.getElementById("lapBtn"),resetBtn=document.getElementById("resetBtn");
+const lapBody=document.getElementById("lapBody"),lapCountEl=document.getElementById("lapCount");
+let running=false,startTimestamp=0,elapsedMs=0,lastLapTotalMs=0,laps=[],rafId=null;
+function formatTime(ms){const tc=Math.floor(ms/10),cs=tc%100,ts=Math.floor(tc/100),s=ts%60,tm=Math.floor(ts/60),m=tm%60,h=Math.floor(tm/60);const pad=n=>String(n).padStart(2,"0");return `${pad(h)}:${pad(m)}:${pad(s)}.${pad(cs)}`}
+function getCurrentElapsed(){return running?elapsedMs+(performance.now()-startTimestamp):elapsedMs}
+function updateDisplay(){const total=getCurrentElapsed();mainTimeEl.textContent=formatTime(total);currentLapTimeEl.textContent=`目前圈數：${formatTime(total-lastLapTotalMs)}`}
+function tick(){updateDisplay();if(running)rafId=requestAnimationFrame(tick)}
+function renderLaps(){
+  lapCountEl.textContent=`共 ${laps.length} 圈`;
+  if(!laps.length){lapBody.innerHTML='<tr><td colspan="3" class="empty">尚未有計圈紀錄</td></tr>';return}
+  let fastest=Infinity,slowest=-Infinity;
+  if(laps.length>=2)for(const lap of laps){fastest=Math.min(fastest,lap.split);slowest=Math.max(slowest,lap.split)}
+  lapBody.innerHTML=laps.slice().reverse().map(lap=>{
+    let cls="";if(laps.length>=2&&fastest!==slowest){if(lap.split===fastest)cls="fastest";else if(lap.split===slowest)cls="slowest"}
+    return `<tr class="${cls}"><td>第 ${lap.index} 圈</td><td class="lap-split">${formatTime(lap.split)}</td><td>${formatTime(lap.total)}</td></tr>`;
+  }).join("");
+}
+toggleBtn.addEventListener("click",()=>{
+  if(!running){running=true;startTimestamp=performance.now();toggleBtn.textContent="暫停";toggleBtn.classList.add("running");lapBtn.disabled=false;resetBtn.disabled=false;rafId=requestAnimationFrame(tick)}
+  else{elapsedMs+=performance.now()-startTimestamp;running=false;if(rafId!==null)cancelAnimationFrame(rafId);toggleBtn.textContent="繼續";toggleBtn.classList.remove("running");lapBtn.disabled=true;updateDisplay()}
+});
+lapBtn.addEventListener("click",()=>{
+  if(!running)return;const total=getCurrentElapsed(),split=total-lastLapTotalMs;lastLapTotalMs=total;
+  laps.push({index:laps.length+1,split,total});renderLaps();updateDisplay();
+});
+resetBtn.addEventListener("click",()=>{
+  running=false;if(rafId!==null)cancelAnimationFrame(rafId);rafId=null;startTimestamp=0;elapsedMs=0;lastLapTotalMs=0;laps=[];
+  toggleBtn.textContent="開始";toggleBtn.classList.remove("running");lapBtn.disabled=true;resetBtn.disabled=true;updateDisplay();renderLaps();
+});
+</script>
+</body>
+</html>

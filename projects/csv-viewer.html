@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSV 表格檢視器</title>
+<style>
+:root{--bg:#eef2f0;--panel:#fff;--ink:#182a33;--muted:#586a72;--line:#c9d4d1;--head:#dcebe4;--accent:#176b4d;--on-accent:#fff;--mark:#fff3b8;--warn:#a33a1f;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#101a1f;--panel:#17252b;--ink:#e5eeeb;--muted:#9db0b5;--line:#30444c;--head:#1f3a34;--accent:#65cda3;--on-accent:#0c2019;--mark:#4b4522;--warn:#ff9b80;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif}
+main{max-width:1200px;margin:auto;padding:24px 16px}
+h1{margin:0 0 4px;font-size:1.75rem}p{margin:0 0 16px;color:var(--muted)}
+label{display:block;font-weight:600;margin-bottom:6px}
+textarea{width:100%;min-height:160px;resize:vertical;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:14px/1.5 ui-monospace,Consolas,monospace;white-space:pre}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 16px}
+.bar button{padding:8px 18px;min-height:44px;border:1px solid var(--accent);border-radius:6px;font:inherit;cursor:pointer;background:var(--accent);color:var(--on-accent)}
+.bar .sub{background:transparent;color:var(--accent)}
+#stats{margin-left:auto;font-weight:600}
+#msg{color:var(--warn);margin-bottom:8px}#msg:empty{display:none}
+.wrap{overflow:auto;max-height:70vh;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+table{border-collapse:separate;border-spacing:0;min-width:100%}
+th,td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+td{white-space:pre-wrap;min-width:90px;max-width:360px;overflow-wrap:anywhere}
+thead th{position:sticky;top:0;z-index:2;background:var(--head);padding:0;white-space:nowrap}
+th button{width:100%;min-height:44px;padding:9px 12px;border:0;background:none;color:inherit;font:inherit;font-weight:700;text-align:left;cursor:pointer}
+.no{position:sticky;left:0;z-index:1;background:var(--head);color:var(--muted);text-align:right;min-width:48px}
+thead .no{z-index:3;padding:9px 12px}
+td.sorted{background:var(--mark)}td.num{text-align:right}
+.empty{padding:40px 16px;text-align:center;color:var(--muted)}
+@media(max-width:600px){main{padding:16px 10px}h1{font-size:1.45rem}#stats{width:100%;margin:0}th,td{padding:7px 8px;font-size:14px}}
+</style>
+</head>
+<body>
+<main>
+<h1>CSV 表格檢視器</h1>
+<p>貼上 CSV 文字即可看到表格，第一列視為欄位名稱。點欄位名稱可排序。</p>
+<label for="input">CSV 文字</label>
+<textarea id="input" spellcheck="false" placeholder="姓名,城市,分數&#10;王小明,台北,88"></textarea>
+<div class="bar">
+<button type="button" id="sample">載入範例</button>
+<button type="button" id="clear" class="sub">清除</button>
+<span id="stats" aria-live="polite"></span>
+</div>
+<div id="msg" role="alert"></div>
+<div class="wrap" id="output"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const collator=new Intl.Collator('zh-Hant',{numeric:true});
+let header=[],rows=[],sortCol=-1,sortDir=0;
+const SAMPLE=`姓名,部門,城市,月薪,備註
+王小明,工程部,台北,"68,000","擅長 JavaScript, Python"
+陳美玲,行銷部,台中,"52,500",負責社群經營
+林志豪,工程部,高雄,"75,000","綽號""阿豪"""
+張雅婷,人資部,台南,"49,000",
+黃建國,業務部,新竹,"61,200","北區, 中區"`;
+function parseCSV(text){
+  const result=[];let row=[],field='',quoted=false;
+  text=text.replace(/^\uFEFF/,'');
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(quoted){
+      if(c!=='"')field+=c;
+      else if(text[i+1]==='"'){field+='"';i++}
+      else quoted=false;
+    }else if(c==='"'&&field===''){quoted=true}
+    else if(c===','){row.push(field);field=''}
+    else if(c==='\n'||c==='\r'){
+      if(c==='\r'&&text[i+1]==='\n')i++;
+      row.push(field);result.push(row);row=[];field='';
+    }else field+=c;
+  }
+  row.push(field);result.push(row);
+  return{data:result.filter(r=>r.length>1||r[0].trim()!==''),unclosed:quoted};
+}
+function toNumber(s){
+  const t=s.trim();
+  return /^[+-]?(\d{1,3}(,\d{3})+|\d+)(\.\d+)?$/.test(t)?Number(t.replace(/,/g,'')):null;
+}
+function compare(a,b){
+  const x=a.trim(),y=b.trim();
+  if(!x||!y)return(!x)-(!y);
+  const m=toNumber(x),n=toNumber(y);let r;
+  if(m!==null&&n!==null)r=m-n;
+  else if(m!==null||n!==null)r=m!==null?-1:1;
+  else r=collator.compare(x,y);
+  return r*sortDir;
+}
+function el(tag,text,className){
+  const node=document.createElement(tag);
+  if(text!==undefined)node.textContent=text;
+  if(className)node.className=className;
+  return node;
+}
+function render(){
+  const output=$('output');const oldLeft=output.scrollLeft;output.textContent='';
+  if(!header.length){
+    output.append(el('div','尚無資料。請貼上 CSV 文字，或按「載入範例」。','empty'));
+    $('stats').textContent='';return;
+  }
+  const view=rows.map((cells,i)=>({cells,i}));
+  if(sortDir)view.sort((a,b)=>compare(a.cells[sortCol],b.cells[sortCol])||a.i-b.i);
+  const table=el('table');
+  const headRow=table.createTHead().insertRow();
+  headRow.append(el('th','#','no'));
+  header.forEach((name,col)=>{
+    const active=col===sortCol&&sortDir;
+    const th=el('th');
+    const arrow=active?(sortDir===1?' ▲':' ▼'):' ↕';
+    const button=el('button',(name||`欄位 ${col+1}`)+arrow);
+    button.type='button';button.dataset.col=col;
+    if(active)th.setAttribute('aria-sort',sortDir===1?'ascending':'descending');
+    button.onclick=()=>{
+      if(sortCol!==col||sortDir===0)sortDir=1;
+      else sortDir=sortDir===1?-1:0;
+      sortCol=col;render();
+      output.querySelector(`button[data-col="${col}"]`).focus({preventScroll:true});
+    };
+    th.append(button);headRow.append(th);
+  });
+  const body=table.createTBody();
+  view.forEach(({cells,i})=>{
+    const tr=body.insertRow();
+    tr.append(el('th',i+1,'no'));
+    cells.forEach((value,col)=>{
+      const td=el('td',value);
+      if(toNumber(value)!==null)td.classList.add('num');
+      if(col===sortCol&&sortDir)td.classList.add('sorted');
+      tr.append(td);
+    });
+  });
+  output.append(table);output.scrollLeft=oldLeft;
+  $('stats').textContent=`資料 ${rows.length} 列，${header.length} 欄`;
+}
+function load(){
+  const{data,unclosed}=parseCSV($('input').value);
+  const width=data.reduce((max,r)=>Math.max(max,r.length),0);
+  const uneven=data.some(r=>r.length!==width);
+  const pad=r=>Array.from({length:width},(_,i)=>r[i]??'');
+  header=data.length?pad(data[0]):[];
+  rows=data.slice(1).map(pad);
+  sortCol=-1;sortDir=0;
+  $('msg').textContent=unclosed?'有一個引號沒有結束，請檢查是否少了 "。':uneven?'各列欄位數不一致，缺少的欄位已以空白補齊。':'';
+  render();
+}
+$('input').addEventListener('input',load);
+$('sample').onclick=()=>{$('input').value=SAMPLE;load()};
+$('clear').onclick=()=>{$('input').value='';load();$('input').focus()};
+render();
+</script>
+</body>
+</html>
