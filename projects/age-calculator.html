@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>年齡計算機</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .card {
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 10px 40px rgba(0,0,0,.25);
+    width: 100%;
+    max-width: 480px;
+    padding: 24px;
+  }
+  h1 {
+    text-align: center;
+    font-size: clamp(1.4rem, 5vw, 1.8rem);
+    color: #4a3f8a;
+    margin-bottom: 20px;
+  }
+  label { display: block; font-weight: bold; margin-bottom: 8px; color: #333; }
+  input[type="date"] {
+    width: 100%;
+    min-height: 48px;
+    font-size: 1.1rem;
+    padding: 8px 12px;
+    border: 2px solid #c5c0ec;
+    border-radius: 10px;
+    background: #fafaff;
+  }
+  input[type="date"]:focus { outline: 3px solid #7c6fe0; }
+  button {
+    width: 100%;
+    min-height: 48px;
+    margin-top: 16px;
+    font-size: 1.15rem;
+    font-weight: bold;
+    color: #fff;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:active { opacity: .8; transform: scale(.98); }
+  #result { margin-top: 20px; display: none; }
+  .age-main {
+    text-align: center;
+    background: #f3f1ff;
+    border-radius: 12px;
+    padding: 18px 12px;
+    margin-bottom: 14px;
+  }
+  .age-main .big { font-size: clamp(1.6rem, 6vw, 2.2rem); color: #4a3f8a; font-weight: bold; }
+  .age-main .sub { color: #666; margin-top: 6px; font-size: clamp(.95rem, 3.5vw, 1.1rem); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 360px) { .grid { grid-template-columns: 1fr; } }
+  .box {
+    background: #fafaff;
+    border: 1px solid #e0dcf7;
+    border-radius: 12px;
+    padding: 14px 10px;
+    text-align: center;
+  }
+  .box .t { font-size: .9rem; color: #888; margin-bottom: 6px; }
+  .box .v { font-size: clamp(1.05rem, 4vw, 1.25rem); font-weight: bold; color: #4a3f8a; }
+  .error { color: #c0392b; text-align: center; margin-top: 12px; font-weight: bold; display: none; }
+  footer { text-align: center; color: #aaa; font-size: .8rem; margin-top: 18px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🎂 年齡計算機</h1>
+  <label for="birth">請輸入您的出生日期</label>
+  <input type="date" id="birth">
+  <button id="calcBtn" type="button">計算 Age</button>
+  <p class="error" id="err"></p>
+
+  <div id="result" aria-live="polite">
+    <div class="age-main">
+      <div class="big" id="ageBig"></div>
+      <div class="sub" id="ageSub"></div>
+    </div>
+    <div class="grid">
+      <div class="box"><div class="t">🎉 下次生日倒數</div><div class="v" id="nextBday"></div></div>
+      <div class="box"><div class="t">🐣 生肖</div><div class="v" id="zodiac"></div></div>
+      <div class="box"><div class="t">✨ 星座</div><div class="v" id="constellation"></div></div>
+      <div class="box"><div class="t">📅 總天數</div><div class="v" id="totalDays"></div></div>
+    </div>
+  </div>
+  <footer>僅供參考・生肖以立春approx、星座以國曆計算</footer>
+</div>
+
+<script>
+(function () {
+  var zodiacNames = ["鼠","牛","虎","兔","龍","蛇","馬","羊","猴","雞","狗","豬"];
+  var zodiacIcons = ["🐭","🐮","🐯","🐰","🐲","🐍","🐴","🐑","🐵","🐔","🐶","🐷"];
+  var constellations = [
+    { name: "摩羯座", icon: "♑", from: [12,22] },
+    { name: "水瓶座", icon: "♒", from: [1,20] },
+    { name: "雙魚座", icon: "♓", from: [2,19] },
+    { name: "牡羊座", icon: "♈", from: [3,21] },
+    { name: "金牛座", icon: "♉", from: [4,20] },
+    { name: "雙子座", icon: "♊", from: [5,21] },
+    { name: "巨蟹座", icon: "♋", from: [6,22] },
+    { name: "獅子座", icon: "♌", from: [7,23] },
+    { name: "處女座", icon: "♍", from: [8,23] },
+    { name: "天秤座", icon: "♎", from: [9,23] },
+    { name: "天蠍座", icon: "♏", from: [10,23] },
+    { name: "射手座", icon: "♐", from: [11,22] },
+    { name: "摩羯座", icon: "♑", from: [12,22] }
+  ];
+
+  function pad(n) { return n < 10 ? "0" + n : "" + n; }
+
+  function getConstellation(m, d) {
+    var i;
+    for (i = constellations.length - 1; i >= 0; i--) {
+      if (m > constellations[i].from[0] || (m === constellations[i].from[0] && d >= constellations[i].from[1])) {
+        return constellations[i];
+      }
+    }
+    return constellations[0];
+  }
+
+  function calc() {
+    var val = document.getElementById("birth").value;
+    var err = document.getElementById("err");
+    var result = document.getElementById("result");
+    err.style.display = "none";
+
+    if (!val) {
+      err.textContent = "請先選擇出生日期！";
+      err.style.display = "block";
+      result.style.display = "none";
+      return;
+    }
+
+    var parts = val.split("-");
+    var by = +parts[0], bm = +parts[1], bd = +parts[2];
+    var birth = new Date(by, bm - 1, bd);
+    var now = new Date();
+    now.setHours(0, 0, 0, 0);
+
+    if (birth > now) {
+      err.textContent = "出生日期不能晚於今天！";
+      err.style.display = "block";
+      result.style.display = "none";
+      return;
+    }
+
+    // 年、月、日差
+    var years = now.getFullYear() - birth.getFullYear();
+    var months = now.getMonth() - birth.getMonth();
+    var days = now.getDate() - birth.getDate();
+
+    if (days < 0) {
+      months--;
+      var prevMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+      days += prevMonth.getDate();
+    }
+    if (months < 0) {
+      years--;
+      months += 12;
+    }
+
+    // 下次生日
+    var nextBday = new Date(now.getFullYear(), bm - 1, bd);
+    if (nextBday < now) {
+      nextBday = new Date(now.getFullYear() + 1, bm - 1, bd);
+    }
+    var msPerDay = 24 * 60 * 60 * 1000;
+    var daysToBday = Math.round((nextBday - now) / msPerDay);
+
+    // 總天數
+    var totalDays = Math.round((now - birth) / msPerDay);
+
+    // 生肖（以農歷年份近似：以當年立春後約為交界，此處以 2/4 為界）
+    var zodiacYear = by;
+    if (bm < 2 || (bm === 2 && bd < 4)) zodiacYear--;
+    var zIdx = ((zodiacYear - 4) % 12 + 12) % 12;
+
+    var c = getConstellation(bm, bd);
+
+    document.getElementById("ageBig").textContent = years + " 歲 " + months + " 個月 " + days + " 天";
+    document.getElementById("ageSub").textContent =
+      "共約 " + totalDays.toLocaleString() + " 天 " +
+      "・已過 " + (years + 1) + " 個生日";
+    document.getElementById("nextBday").textContent =
+      daysToBday === 0 ? "🎊 就是今天！生日快樂！" : daysToBday + " 天";
+    document.getElementById("zodiac").textContent = zodiacIcons[zIdx] + " " + zodiacNames[zIdx] + "年";
+    document.getElementById("constellation").textContent = c.icon + " " + c.name;
+    document.getElementById("totalDays").textContent = totalDays.toLocaleString() + " 天";
+
+    result.style.display = "block";
+  }
+
+  document.getElementById("calcBtn").addEventListener("click", calc);
+  document.getElementById("birth").addEventListener("change", calc);
+})();
+</script>
+</body>
+</html>

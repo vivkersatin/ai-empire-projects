@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>羅馬數字轉換器</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .card {
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 10px 40px rgba(0,0,0,.25);
+    width: 100%;
+    max-width: 480px;
+    padding: 28px 24px;
+  }
+  h1 {
+    text-align: center;
+    font-size: 1.5rem;
+    color: #333;
+    margin-bottom: 6px;
+  }
+  .sub {
+    text-align: center;
+    color: #888;
+    font-size: .9rem;
+    margin-bottom: 20px;
+  }
+  label {
+    display: block;
+    font-weight: bold;
+    color: #555;
+    margin: 14px 0 6px;
+    font-size: .95rem;
+  }
+  input {
+    width: 100%;
+    padding: 12px 14px;
+    font-size: 1.1rem;
+    border: 2px solid #ccc;
+    border-radius: 10px;
+    outline: none;
+    transition: border-color .2s;
+  }
+  input:focus { border-color: #667eea; }
+  .btn-row {
+    display: flex;
+    gap: 12px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+  }
+  button {
+    flex: 1;
+    min-width: 130px;
+    min-height: 44px;
+    padding: 10px 16px;
+    font-size: 1rem;
+    font-weight: bold;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    color: #fff;
+    transition: opacity .2s, transform .1s;
+  }
+  button:active { transform: scale(.97); }
+  button:hover { opacity: .9; }
+  #btnToRoman { background: #667eea; }
+  #btnToArabic { background: #48bb78; }
+  #btnSwap { background: #ed8936; min-width: 100%; margin-top: 12px; }
+  #btnClear { background: #a0aec0; }
+  .result {
+    margin-top: 20px;
+    min-height: 60px;
+    background: #f7fafc;
+    border: 2px dashed #cbd5e0;
+    border-radius: 10px;
+    padding: 14px;
+    text-align: center;
+    font-size: 1.4rem;
+    font-weight: bold;
+    color: #2d3748;
+    word-break: break-all;
+  }
+  .result.error {
+    color: #e53e3e;
+    font-size: 1rem;
+    border-color: #feb2b2;
+    background: #fff5f5;
+  }
+  .result.ok { border-color: #9ae6b4; background: #f0fff4; }
+  .hint {
+    margin-top: 14px;
+    font-size: .8rem;
+    color: #999;
+    text-align: center;
+  }
+  @media (max-width: 360px) {
+    .card { padding: 20px 14px; }
+    button { min-width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🏛️ 羅馬數字轉換器</h1>
+  <p class="sub">阿拉伯數字（1–3999）⇄ 羅馬數字 雙向轉換</p>
+
+  <label for="inputA">阿拉伯數字（1–3999）</label>
+  <input type="text" id="inputA" inputmode="numeric" placeholder="例如：2024">
+
+  <label for="inputR">羅馬數字</label>
+  <input type="text" id="inputR" placeholder="例如：MMXXIV" autocomplete="off">
+
+  <div class="btn-row">
+    <button id="btnToRoman" type="button">數字 → 羅馬</button>
+    <button id="btnToArabic" type="button">羅馬 → 數字</button>
+  </div>
+  <div class="btn-row">
+    <button id="btnSwap" type="button">⇅ 交換輸入</button>
+  </div>
+  <div class="btn-row">
+    <button id="btnClear" type="button">✕ 清除</button>
+  </div>
+
+  <div class="result" id="result" role="status" aria-live="polite">請輸入數值後按下按鈕進行轉換</div>
+  <p class="hint">羅馬數字規則：M=1000、D=500、C=100、L=50、X=10、V=5、I=1，支援減法寫法（如 IV、IX、XL、CM）</p>
+</div>
+
+<script>
+(function () {
+  var ROMAN_MAP = [
+    [1000, "M"], [900, "CM"], [500, "D"], [400, "CD"],
+    [100, "C"], [90, "XC"], [50, "L"], [40, "XL"],
+    [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]
+  ];
+  var VAL = { I:1, V:5, X:10, L:50, C:100, D:500, M:1000 };
+
+  var inputA = document.getElementById("inputA");
+  var inputR = document.getElementById("inputR");
+  var result = document.getElementById("result");
+
+  function show(msg, ok) {
+    result.textContent = msg;
+    result.className = "result " + (ok ? "ok" : "error");
+  }
+
+  function toRoman(str) {
+    var s = str.trim();
+    if (s === "") { show("⚠️ 請輸入阿拉伯數字", false); return; }
+    if (!/^\d+$/.test(s)) { show("⚠️ 錯誤：請輸入有效的整數（僅限數字 0-9）", false); return; }
+    var n = parseInt(s, 10);
+    if (n < 1 || n > 3999) { show("⚠️ 錯誤：數值必須介於 1 至 3999 之間（您輸入了 " + n + "）", false); return; }
+    var rest = n, out = "";
+    for (var i = 0; i < ROMAN_MAP.length; i++) {
+      while (rest >= ROMAN_MAP[i][0]) {
+        out += ROMAN_MAP[i][1];
+        rest -= ROMAN_MAP[i][0];
+      }
+    }
+    show(n + " 的羅馬數字：" + out, true);
+  }
+
+  function toArabic(str) {
+    var s = str.trim().toUpperCase().replace(/\s+/g, "");
+    if (s === "") { show("⚠️ 請輸入羅馬數字", false); return; }
+    if (!/^[IVXLCDM]+$/.test(s)) { show("⚠️ 錯誤：僅可使用的字元為 I、V、X、L、C、D、M", false); return; }
+    var total = 0;
+    for (var i = 0; i < s.length; i++) {
+      var cur = VAL[s[i]];
+      var next = i + 1 < s.length ? VAL[s[i + 1]] : 0;
+      if (cur < next) {
+        total -= cur;
+      } else {
+        total += cur;
+      }
+    }
+    // 驗證是否為合法羅馬數字
+    if (toRomanCheck(total) !== s) {
+      show("⚠️ 錯誤：「" + s + "」不是合法的羅馬數字寫法", false);
+      return;
+    }
+    show(s + " 對應的阿拉伯數字：" + total, true);
+  }
+
+  function toRomanCheck(n) {
+    if (n < 1 || n > 3999) return "";
+    var rest = n, out = "";
+    for (var i = 0; i < ROMAN_MAP.length; i++) {
+      while (rest >= ROMAN_MAP[i][0]) {
+        out += ROMAN_MAP[i][1];
+        rest -= ROMAN_MAP[i][0];
+      }
+    }
+    return out;
+  }
+
+  document.getElementById("btnToRoman").addEventListener("click", function () {
+    toRoman(inputA.value);
+  });
+
+  document.getElementById("btnToArabic").addEventListener("click", function () {
+    toArabic(inputR.value);
+  });
+
+  document.getElementById("btnSwap").addEventListener("click", function () {
+    var tmp = inputA.value;
+    inputA.value = inputR.value;
+    inputR.value = tmp;
+    show("⇅ 已交換輸入內容", true);
+  });
+
+  document.getElementById("btnClear").addEventListener("click", function () {
+    inputA.value = "";
+    inputR.value = "";
+    result.textContent = "已清除，請重新輸入";
+    result.className = "result";
+    inputA.focus();
+  });
+
+  [inputA, inputR].forEach(function (el) {
+    el.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") {
+        if (el === inputA) toRoman(inputA.value);
+        else toArabic(inputR.value);
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>
